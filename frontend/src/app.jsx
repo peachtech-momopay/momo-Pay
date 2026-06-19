@@ -1,18 +1,15 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import test_page from "frontend/src/components_test/page.tsx";
+import TestPage from "./components_test/Test_Page";
+import Button from "frontend/src/components/Button";
 
 function App() {
     return (
-        <BrowserRouter>
-            <Routes>
-                <Route path="/Button" element={<Button />} />
-                <Route path="/Fotter" element={<Fotter />} />
-                <Route path="/Header" element={<Header />} />
-                <Route path="/Input" element={<Input />} />
-                <Route path="/LoadingSpinner" element={<LoadingSpinnier />} />
-                <Route path="/Toast" element={<Toast />} />
-            </Routes>
-        </BrowserRouter>
+      <BrowserRouter>
+        <Routes>
+            <Route path="/test" element={<TestPage />} />
+            <Route path="/button" element={<Button />} />
+        </Routes>
+      </BrowserRouter>
     );
 }
 

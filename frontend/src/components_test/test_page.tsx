@@ -1,13 +1,13 @@
 import React from "react";
 import Button from "../components/Button.tsx";
 
-const test_page: React.FC = () => {
+const Test_Page: React.FC = () => {
     return (
         <div>
             <h1>Document</h1>
-            <Button text="Click me" />
+            <Button />
         </div>
     );
 };
 
-export default test_page;
+export default Test_Page;
