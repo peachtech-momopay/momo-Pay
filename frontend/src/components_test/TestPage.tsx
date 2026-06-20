@@ -1,7 +1,7 @@
 import React from "react";
 import Button from "../components/Button.tsx";
 
-const Test_Page: React.FC = () => {
+const TestPage: React.FC = () => {
     return (
         <div>
             <h1>Document</h1>
@@ -10,4 +10,4 @@ const Test_Page: React.FC = () => {
     );
 };
 
-export default Test_Page;
+export default TestPage;
