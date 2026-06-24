@@ -13,7 +13,7 @@ type Props = {
 export default function Input({ id, label, title, isShowTitle }: Props) {
   return (
     <Box sx={{ margin: "auto", width: "200px" }}>
-      <Typography align="left">{title}</Typography>
+      {isShowTitle && <Typography align="left">{title}</Typography>}
       {/* 背景がピンク色なのは特に意味がありません。ただ見やすさで選ばれています。 */}
       {/* noValidateで、ブラウザから入力ミスを指摘されることを防いでいます。 */}
       <Box
