@@ -13,7 +13,12 @@ const TestPage: React.FC = () => {
       <Button />
       <Fotter />
       <Header />
-      <Input id="user_id" label="入力欄" title="タイトル" isShowTitle={true} />
+      <Input
+        id="user_id"
+        placeholder="入力欄"
+        title="タイトル"
+        isShowTitle={true}
+      />
       <LoadingSpinner />
       <Modal />
       <Toast />
