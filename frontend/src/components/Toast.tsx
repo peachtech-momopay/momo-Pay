@@ -1,8 +1,8 @@
 import Snackbar from "@mui/material/Snackbar";
 
 type Props = {
-  message: string;
-  open: boolean;
+  message?: string;
+  open?: boolean;
   onClose: () => void;
 };
 
