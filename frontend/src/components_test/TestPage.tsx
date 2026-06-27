@@ -21,7 +21,7 @@ const TestPage: React.FC = () => {
       />
       <LoadingSpinner />
       <Modal />
-      <Toast />
+      <Toast message="message" open={false} onClose={() => {}} />
     </div>
   );
 };

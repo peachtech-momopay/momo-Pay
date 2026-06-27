@@ -10,16 +10,20 @@ type Props = {
   isShowTitle: boolean;
 };
 
-export default function Input({ id, placeholder, title, isShowTitle }: Props) {
+export default function Input(props: Props) {
   return (
     <Box sx={{ margin: "auto", width: "200px" }}>
-      {isShowTitle && (
+      {props.isShowTitle && (
         <Typography align="left" sx={{ fontSize: 14, fontWeight: "bold" }}>
-          {title}
+          {props.title}
         </Typography>
       )}
       <Box component="form" noValidate autoComplete="off">
-        <TextField id={id} placeholder={placeholder} variant="outlined" />
+        <TextField
+          id={props.id}
+          placeholder={props.placeholder}
+          variant="outlined"
+        />
       </Box>
     </Box>
   );

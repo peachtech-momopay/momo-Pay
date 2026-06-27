@@ -1,9 +1,9 @@
 import Snackbar from "@mui/material/Snackbar";
 
 type Props = {
-  message?: string;
-  open?: boolean;
-  onClose?: () => void;
+  message: string;
+  open: boolean;
+  onClose: () => void;
 };
 
 export default function Toast({

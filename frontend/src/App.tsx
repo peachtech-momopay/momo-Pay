@@ -29,7 +29,10 @@ function App() {
         />
         <Route path="/LoadingSpinner" element={<LoadingSpinner />} />
         <Route path="/Modal" element={<Modal />} />
-        <Route path="/Toast" element={<Toast />} />
+        <Route
+          path="/Toast"
+          element={<Toast message="message" open={false} onClose={() => {}} />}
+        />
       </Routes>
     </BrowserRouter>
   );
