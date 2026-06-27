@@ -29,7 +29,7 @@ function App() {
         />
         <Route path="/LoadingSpinner" element={<LoadingSpinner />} />
         <Route path="/Modal" element={<Modal />} />
-        <Route path="/Toast" />
+        <Route path="/Toast" element={<Toast />} />
       </Routes>
     </BrowserRouter>
   );
