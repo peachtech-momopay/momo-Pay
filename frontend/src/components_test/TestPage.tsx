@@ -6,6 +6,7 @@ import Input from "../components/Input.tsx";
 import LoadingSpinner from "../components/LoadingSpinner.tsx";
 import Modal from "../components/Modal.tsx";
 import Toast from "../components/Toast.tsx";
+import { SnackbarProvider } from "notistack";
 
 const TestPage: React.FC = () => {
   return (
@@ -16,7 +17,9 @@ const TestPage: React.FC = () => {
       <Input />
       <LoadingSpinner />
       <Modal />
-      <Toast message="通知" />
+      <SnackbarProvider>
+        <Toast message="祝福のお知らせに参りました" />
+      </SnackbarProvider>
     </div>
   );
 };
