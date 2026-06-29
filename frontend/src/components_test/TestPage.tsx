@@ -18,7 +18,7 @@ const TestPage: React.FC = () => {
       <LoadingSpinner />
       <Modal />
       <SnackbarProvider>
-        <Toast message="祝福のお知らせに参りました" />
+        <Toast message="通知" />
       </SnackbarProvider>
     </div>
   );
