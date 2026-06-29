@@ -17,6 +17,7 @@ export default function Toast({
       open={open}
       onClose={onClose}
       message={message}
+      autoHideDuration={1500}
     />
   );
 }
