@@ -16,10 +16,20 @@ function App() {
         <Route path="/Button" element={<Button />} />
         <Route path="/Fotter" element={<Fotter />} />
         <Route path="/Header" element={<Header />} />
-        <Route path="/Input" element={<Input />} />
+        <Route
+          path="/Input"
+          element={
+            <Input
+              id="id-test"
+              placeholder="入力欄"
+              title="title-test"
+              isShowTitle={true}
+            />
+          }
+        />
         <Route path="/LoadingSpinner" element={<LoadingSpinner />} />
         <Route path="/Modal" element={<Modal />} />
-        <Route path="/Toast" element={<Toast />} />       
+        <Route path="/Toast" element={<Toast />} />
       </Routes>
     </BrowserRouter>
   );
