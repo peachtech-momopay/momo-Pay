@@ -13,7 +13,7 @@ export default function Toast({ message = "通知" }: Props) {
       anchorOrigin: { vertical: "top", horizontal: "center" },
       autoHideDuration: 4000,
       style: {
-        width: "100%",
+        width: "80%",
       },
     });
   }, []);
