@@ -1,11 +1,11 @@
 package response
 
-import "time"
+import "backend/models"
 
-type Product struct {
-	ID          int64     `json:"id"`
-	Barcode     string    `json:"barcode"`
-	Name        string    `json:"name"`
-	NormalPrice int       `json:"normal_price"`
-	CreatedAt   time.Time `json:"created_at"`
+type ProductGetByBarcode struct {
+	*models.Product
+}
+
+func NewProductGetByBarcode(product *models.Product) *ProductGetByBarcode {
+	return &ProductGetByBarcode{product}
 }

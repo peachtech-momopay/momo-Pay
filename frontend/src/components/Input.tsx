@@ -1,14 +1,30 @@
 import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 
-const boxStyle = {
-  "& > :not(style)": { m: 1, width: "25ch" },
+// idについては、numberに切り替えても良いかもしれません。
+type Props = {
+  id: string;
+  placeholder: string;
+  title: string;
+  isShowTitle: boolean;
 };
 
-export default function Input() {
+export default function Input(props: Props) {
   return (
-    <Box component="form" sx={boxStyle} noValidate autoComplete="off">
-      <TextField id="outlined-basic" label="入力欄" variant="outlined" />
+    <Box sx={{ margin: "auto", width: "200px" }}>
+      {props.isShowTitle && (
+        <Typography align="left" sx={{ fontSize: 14, fontWeight: "bold" }}>
+          {props.title}
+        </Typography>
+      )}
+      <Box component="form" noValidate autoComplete="off">
+        <TextField
+          id={props.id}
+          placeholder={props.placeholder}
+          variant="outlined"
+        />
+      </Box>
     </Box>
   );
 }

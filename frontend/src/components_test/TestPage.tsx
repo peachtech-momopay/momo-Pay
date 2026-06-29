@@ -11,15 +11,22 @@ import { SnackbarProvider } from "notistack";
 const TestPage: React.FC = () => {
   return (
     <div>
-      <Button />
-      <Fotter />
       <Header />
-      <Input />
+      <Button />
       <LoadingSpinner />
       <Modal />
+      <Input
+        id="user_id"
+        placeholder="入力欄"
+        title="タイトル"
+        isShowTitle={true}
+      />
       <SnackbarProvider>
         <Toast message="通知" />
       </SnackbarProvider>
+      <LoadingSpinner />
+      <Modal />
+      <Fotter />
     </div>
   );
 };
