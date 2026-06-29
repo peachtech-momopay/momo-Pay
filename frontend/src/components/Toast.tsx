@@ -1,4 +1,5 @@
 import Snackbar from "@mui/material/Snackbar";
+import Alert from "@mui/material/Alert";
 
 type Props = {
   message: string;
@@ -11,13 +12,16 @@ export default function Toast({
   open = true,
   onClose = () => {},
 }: Props) {
+  const width = "80%";
   return (
     <Snackbar
       anchorOrigin={{ vertical: "top", horizontal: "center" }}
       open={open}
       onClose={onClose}
-      message={message}
+      sx={{ width: width }}
       autoHideDuration={1500}
-    />
+    >
+      <Alert sx={{ width: width }}>{message}</Alert>
+    </Snackbar>
   );
 }
