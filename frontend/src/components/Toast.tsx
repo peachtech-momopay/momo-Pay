@@ -2,14 +2,15 @@ import { useSnackbar } from "notistack";
 import { useEffect } from "react";
 
 type Props = {
-  message: string;
+  message?: string;
+  variant?: "success" | "warning" | "error" | "info";
 };
 
-export default function Toast({ message = "通知" }: Props) {
+export default function Toast(props: Props) {
   const { enqueueSnackbar } = useSnackbar();
   useEffect(() => {
-    enqueueSnackbar(message, {
-      variant: "success",
+    enqueueSnackbar(props.message ?? "通知", {
+      variant: props.variant ?? "success",
       anchorOrigin: { vertical: "top", horizontal: "center" },
       autoHideDuration: 4000,
       style: {
