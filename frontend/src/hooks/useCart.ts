@@ -1,9 +1,9 @@
-import type { Item } from "../types/cart";
+import type { CartItem } from "../types";
 import { useState, useMemo, useCallback } from "react";
 
 export const useCart = () => {
-  const [items, setItems] = useState<Item[]>([]);
-  const addItem = useCallback((item: Item) => {
+  const [items, setItems] = useState<CartItem[]>([]);
+  const addItem = useCallback((item: CartItem) => {
     setItems((prevItems) => [...prevItems, item]);
   }, []);
 
