@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Html5Qrcode } from "html5-qrcode";
+import { useEffect, useRef, useState } from "react";//useEffect:カメラの開始・停止,useRef:,Html5尾久ジェクトの保存,useState:QRコードの読み取り結果
+import { Html5Qrcode } from "html5-qrcode";//QRコードを読み取るライブラリ
 
 const QRCodeReader = () => {
   const scannerRef = useRef<Html5Qrcode | null>(null);
@@ -7,20 +7,20 @@ const QRCodeReader = () => {
 
   useEffect(() => {
     const scanner = new Html5Qrcode("reader");
-    scannerRef.current = scanner;
+    scannerRef.current = scanner;//作成したScannerを保存
 
     const startScanner = async () => {
       try {
         await scanner.start(
           { facingMode: "environment" }, // 背面カメラ
           {
-            fps: 10,
-            qrbox: {
+            fps: 10,//1秒に10回読み取り
+            qrbox: {//読み取り範囲
               width: 250,
               height: 250,
             },
           },
-          (decodedText) => {
+          (decodedText) => {//qrからデータを取得
             console.log("QR Code:", decodedText);
             setScanResult(decodedText);
 
