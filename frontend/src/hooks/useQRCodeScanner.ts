@@ -10,29 +10,31 @@ export const useQRCodeScanner = () => {
     scannerRef.current = scanner;
 
     const startScanner = async () => {
-      try {
-        await scanner.start(
-          { facingMode: "environment" },
-          {
-            fps: 10,
-            qrbox: {
-              width: 250,
-              height: 250,
-            },
-          },
-          (decodedText) => {
-            setScanResult(decodedText);
+  try {
+    await scanner.start(
+      { facingMode: "environment" },
+      {
+        fps: 10,
+        qrbox: {
+          width: 250,
+          height: 250,
+        },
+      },
+      (decodedText) => {
+        setScanResult(decodedText);
 
-            scanner.stop().catch((err) => console.error(err));
-          },
-          () => {
-            // 読み取り失敗時は何もしない
-          },
-        );
-      } catch (err) {
-        console.error("Camera start failed:", err);
-      }
-    };
+        scanner.stop().catch(() => {
+          // stop失敗時は何もしない
+        });
+      },
+      () => {
+        // 読み取り失敗時は何もしない
+      },
+    );
+  } catch {
+    // カメラ起動失敗時は何もしない
+  }
+};
 
     startScanner();
 
