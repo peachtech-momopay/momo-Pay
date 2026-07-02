@@ -21,7 +21,6 @@ const QRCodeReader = () => {
             },
           },
           (decodedText) => {//qrからデータを取得
-            console.log("QR Code:", decodedText);
             setScanResult(decodedText);
 
             // 一度読み取ったら停止
