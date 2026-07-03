@@ -7,6 +7,7 @@ import Input from "./components/Input";
 import LoadingSpinner from "./components/LoadingSpinner";
 import Modal from "./components/Modal";
 import Toast from "./components/Toast";
+// import CartPage from "./features/cart/CartPage";
 
 function App() {
   return (
@@ -30,6 +31,7 @@ function App() {
         <Route path="/LoadingSpinner" element={<LoadingSpinner />} />
         <Route path="/Modal" element={<Modal />} />
         <Route path="/Toast" element={<Toast />} />
+        {/* <Route path="/CartPage" element={<CartPage />} /> */}
       </Routes>
     </BrowserRouter>
   );
