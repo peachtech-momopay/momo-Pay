@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import Snackbar from "@mui/material/Snackbar";
+import { useState } from "react";
 import Alert from "@mui/material/Alert";
 
 type Props = {
@@ -10,11 +9,6 @@ type Props = {
 export default function Toast(props: Props) {
   const [open, setOpen] = useState(true);
 
-  useEffect(() => {
-    setTimeout(() => {
-      setOpen(false);
-    }, 4000);
-  }, []);
   return (
     <Snackbar
       anchorOrigin={{ vertical: "top", horizontal: "center" }}
