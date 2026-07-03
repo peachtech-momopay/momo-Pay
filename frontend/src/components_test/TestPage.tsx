@@ -24,7 +24,7 @@ const TestPage: React.FC = () => {
       />
       <LoadingSpinner />
       <Modal />
-      <Toast message="通知" />
+      <Toast message="test-toast" />
       <QRCodeReader />
     </div>
   );
