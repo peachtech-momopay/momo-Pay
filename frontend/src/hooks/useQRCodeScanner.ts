@@ -1,56 +1,51 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
 
-export const useQRCodeScanner = () => {
-  const scannerRef = useRef<Html5Qrcode | null>(null);
-  const [scanResult, setScanResult] = useState("");
-
-  useEffect(() => {
-    const scanner = new Html5Qrcode("reader");
-    scannerRef.current = scanner;
-
-    const startScanner = async () => {
+const stopAndClear = async (reader: Html5Qrcode) => {
   try {
-    await scanner.start(
-      { facingMode: "environment" },
-      {
-        fps: 10,
-        qrbox: {
-          width: 250,
-          height: 250,
-        },
-      },
-      (decodedText) => {
-        setScanResult(decodedText);
-
-        scanner.stop().catch(() => {
-          // stop失敗時は何もしない
-        });
-      },
-      () => {
-        // 読み取り失敗時は何もしない
-      },
-    );
+    await reader.stop();
   } catch {
-    // カメラ起動失敗時は何もしない
+    // ignore
+  }
+  try {
+    reader.clear();
+  } catch {
+    // ignore
   }
 };
 
-    startScanner();
+export const useQRCodeScanner = () => {
+  const [scanResult, setScanResult] = useState("");
 
+  useEffect(() => {
+    let cancelled = false;
+    const reader = new Html5Qrcode("reader");
+
+    const startPromise = reader.start(
+      { facingMode: "environment" },
+      {
+        fps: 10,
+        qrbox: { width: 250, height: 250 },
+      },
+      (decodedText) => {
+        if (cancelled) return;
+        setScanResult(decodedText);
+        void stopAndClear(reader);
+      },
+      () => {
+        // QRコードが写っていないときは何もしない
+      },
+    );
+    void startPromise.catch(() => {
+      // カメラの許可がない、カメラがないなどで起動できなかったとき
+    });
+
+    // 画面から QRCodeReader が消えるときに実行される（ページ移動など）
     return () => {
-      if (scannerRef.current && scannerRef.current.isScanning) {
-        scannerRef.current
-          .stop()
-          .catch(() => {})
-          .finally(() => {
-            scannerRef.current?.clear();
-          });
-      }
+      cancelled = true;
+      void startPromise.then(() => stopAndClear(reader)).catch(() => {});
     };
   }, []);
 
-  return {
-    scanResult,
-  };
+  return { scanResult };
 };

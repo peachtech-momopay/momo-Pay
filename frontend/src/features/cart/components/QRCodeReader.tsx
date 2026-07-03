@@ -1,6 +1,6 @@
+// QRCodeReader.tsx
 import { useQRCodeScanner } from "../../../hooks/useQRCodeScanner";
-
-const QRCodeReader = () => {
+export default function QRCodeReader() {
   const { scanResult } = useQRCodeScanner();
 
   return (
@@ -23,6 +23,4 @@ const QRCodeReader = () => {
       )}
     </div>
   );
-};
-
-export default QRCodeReader;
+}
