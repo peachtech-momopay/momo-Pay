@@ -1,6 +1,8 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import TestPage from "./components_test/TestPage";
 import Button from "./components/Button";
+// import CartPage from "./features/cart/CartPage";
+import QRCodeReader from "./features/cart/components/QRCodeReader";
 import Fotter from "./components/Fotter";
 import Header from "./components/Header";
 import Input from "./components/Input";
@@ -30,6 +32,7 @@ function App() {
         <Route path="/LoadingSpinner" element={<LoadingSpinner />} />
         <Route path="/Modal" element={<Modal />} />
         <Route path="/Toast" element={<Toast />} />
+        <Route path="/QRCodeReader" element={<QRCodeReader />} />
       </Routes>
     </BrowserRouter>
   );
