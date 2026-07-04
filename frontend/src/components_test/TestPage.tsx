@@ -22,8 +22,6 @@ const TestPage: React.FC = () => {
         title="タイトル"
         isShowTitle={true}
       />
-      <LoadingSpinner />
-      <Modal />
       <Toast message="test-toast" />
       <QRCodeReader />
     </div>
