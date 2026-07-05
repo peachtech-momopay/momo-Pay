@@ -10,7 +10,15 @@ import Toast from "../components/Toast.tsx";
 const TestPage: React.FC = () => {
   return (
     <div>
-      <Button />
+      <Button type="primary" variant="contained" size="medium">
+        ボタン1
+      </Button>
+      <Button type="secondary" variant="outlined" size="medium">
+        ボタン2
+      </Button>
+      <Button color="error" variant="contained" size="medium">
+        ボタン3
+      </Button>
       <Fotter />
       <Header />
       <Input
