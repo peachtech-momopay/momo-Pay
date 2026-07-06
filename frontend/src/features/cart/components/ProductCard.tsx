@@ -7,15 +7,15 @@ import Box from "@mui/material/Box";
 
 function ProductCard() {
   return (
-    <Card sx={{ maxWidth: 200, display: "flex" }}>
+    <Card sx={{ maxWidth: 200, flexShrink: 0 }}>
       <CardActionArea>
         <CardMedia
-          sx={{ height: 200, width: 200 }}
+          sx={{ height: 100, width: 100, position: "relative" }}
           image="https://picsum.photos/seed/anything/400/300"
           title="green iguana"
         >
-          <CardContent>
-            <Typography gutterBottom variant="h5" component="div">
+          <CardContent sx={{ position: "absolute", bottom: -30, left: 0 }}>
+            <Typography gutterBottom variant="subtitle1" component="div">
               Lizard
             </Typography>
           </CardContent>
@@ -31,9 +31,11 @@ export default function MediaCard() {
       sx={{
         display: "flex",
         overflowX: "scroll",
-        gap: 2,
+        gap: 1.5,
       }}
     >
+      <ProductCard />
+      <ProductCard />
       <ProductCard />
       <ProductCard />
       <ProductCard />
