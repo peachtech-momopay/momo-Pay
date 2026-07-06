@@ -7,6 +7,7 @@ import LoadingSpinner from "../components/LoadingSpinner.tsx";
 import Modal from "../components/Modal.tsx";
 import Toast from "../components/Toast.tsx";
 import QRCodeReader from "../features/cart/components/QRCodeReader.tsx";
+import ProductCard from "../features/cart/components/ProductCard.tsx";
 
 const TestPage: React.FC = () => {
   return (
@@ -26,6 +27,7 @@ const TestPage: React.FC = () => {
       <Modal />
       <Toast message="test-toast" />
       <QRCodeReader />
+      <ProductCard />
     </div>
   );
 };
