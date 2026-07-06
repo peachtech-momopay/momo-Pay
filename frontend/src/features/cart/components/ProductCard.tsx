@@ -14,8 +14,21 @@ function ProductCard() {
           image="https://picsum.photos/seed/anything/400/300"
           title="green iguana"
         >
-          <CardContent sx={{ position: "absolute", bottom: -30, left: 0 }}>
-            <Typography gutterBottom variant="subtitle1" component="div">
+          <CardContent
+            sx={{
+              backgroundColor: "rgba(255, 255, 255,0.5)",
+              position: "absolute",
+              bottom: 0,
+              left: 0,
+              padding: "4px 8px",
+              "&:last-child": {
+                paddingBottom: "0px",
+              },
+              height: "auto",
+              width: "auto",
+            }}
+          >
+            <Typography variant="subtitle1" component="div">
               Lizard
             </Typography>
           </CardContent>
