@@ -10,7 +10,7 @@ function ProductCard() {
     <Card sx={{ maxWidth: 200, flexShrink: 0 }}>
       <CardActionArea>
         <CardMedia
-          sx={{ height: 100, width: 100, position: "relative" }}
+          sx={{ height: 150, width: 150, position: "relative" }}
           image="https://picsum.photos/seed/anything/400/300"
           title="green iguana"
         >
@@ -26,10 +26,20 @@ function ProductCard() {
               },
               height: "auto",
               width: "auto",
+              maxHeight: 50,
             }}
           >
-            <Typography variant="subtitle1" component="div">
-              Lizard
+            <Typography
+              sx={{
+                display: "-webkit-box",
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: "vertical",
+                overflow: "hidden",
+              }}
+              variant="subtitle1"
+              component="div"
+            >
+              Nintendo Switch 2 Proコントローラー 限定カラー
             </Typography>
           </CardContent>
         </CardMedia>
