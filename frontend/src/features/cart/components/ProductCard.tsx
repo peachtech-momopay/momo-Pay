@@ -11,7 +11,7 @@ function ProductCard() {
       <CardActionArea>
         <CardMedia
           sx={{ height: 150, width: 150, position: "relative" }}
-          image="https://picsum.photos/seed/anything/400/300"
+          image="https://picsum.photos/id/237/200/300"
           title="green iguana"
         >
           <CardContent
