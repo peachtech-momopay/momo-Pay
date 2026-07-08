@@ -18,7 +18,7 @@ function ProductCard(props: Props) {
         <CardMedia
           sx={{ height: 150, width: 150, position: "relative" }}
           image={props.goodImageUrl}
-          title="dummy name"
+          title={props.goodName}
         >
           <CardContent
             sx={{
