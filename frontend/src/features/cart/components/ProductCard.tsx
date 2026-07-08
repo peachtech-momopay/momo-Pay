@@ -46,9 +46,8 @@ function ProductCard(props: Props) {
               component="div"
             >
               {props.goodName}
-              <br />
-              {props.goodPrice}円
             </Typography>
+            <Typography>{props.goodPrice}円</Typography>
           </CardContent>
         </CardMedia>
       </CardActionArea>
