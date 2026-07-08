@@ -16,7 +16,7 @@ function ProductCard(props: Props) {
         <CardMedia
           sx={{ height: 150, width: 150, position: "relative" }}
           image="https://picsum.photos/id/237/200/300"
-          title="green iguana"
+          title="dummy name"
         >
           <CardContent
             sx={{
