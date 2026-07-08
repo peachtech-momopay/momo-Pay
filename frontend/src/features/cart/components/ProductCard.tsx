@@ -1,5 +1,4 @@
 import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
 import CardMedia from "@mui/material/CardMedia";
 import Typography from "@mui/material/Typography";
 import CardActionArea from "@mui/material/CardActionArea";
@@ -16,41 +15,25 @@ function ProductCard(props: Props) {
     <Card sx={{ maxWidth: 200, flexShrink: 0 }}>
       <CardActionArea>
         <CardMedia
-          sx={{ height: 150, width: 150, position: "relative" }}
+          sx={{ height: 200, width: 150, position: "relative" }}
           image={props.goodImageUrl}
           title={props.goodName}
-        >
-          <CardContent
-            sx={{
-              backgroundColor: "rgba(255, 255, 255,0.5)",
-              position: "absolute",
-              bottom: 0,
-              left: 0,
-              padding: "4px 8px",
-              "&:last-child": {
-                paddingBottom: "0px",
-              },
-              height: "auto",
-              width: 2 / 3,
-              maxHeight: 50,
-            }}
-          >
-            <Typography
-              sx={{
-                display: "-webkit-box",
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: "vertical",
-                overflow: "hidden",
-              }}
-              variant="body2"
-              component="div"
-            >
-              {props.goodName}
-            </Typography>
-            <Typography>{props.goodPrice}円</Typography>
-          </CardContent>
-        </CardMedia>
+        ></CardMedia>
       </CardActionArea>
+      <Typography
+        sx={{
+          display: "-webkit-box",
+          WebkitLineClamp: 2,
+          WebkitBoxOrient: "vertical",
+          overflow: "hidden",
+          textAlign: "left",
+        }}
+        variant="body2"
+        component="div"
+      >
+        {props.goodName}
+      </Typography>
+      <Typography sx={{ textAlign: "left" }}>{props.goodPrice}円</Typography>
     </Card>
   );
 }
