@@ -42,7 +42,7 @@ function ProductCard(props: Props) {
                 WebkitBoxOrient: "vertical",
                 overflow: "hidden",
               }}
-              variant="subtitle1"
+              variant="body2"
               component="div"
             >
               {props.goodName}
