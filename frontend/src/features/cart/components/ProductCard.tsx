@@ -7,6 +7,7 @@ import Box from "@mui/material/Box";
 
 type Props = {
   goodName: string;
+  goodImageUrl: string;
 };
 
 function ProductCard(props: Props) {
@@ -15,7 +16,7 @@ function ProductCard(props: Props) {
       <CardActionArea>
         <CardMedia
           sx={{ height: 150, width: 150, position: "relative" }}
-          image="https://picsum.photos/id/237/200/300"
+          image={props.goodImageUrl}
           title="dummy name"
         >
           <CardContent
@@ -54,11 +55,31 @@ function ProductCard(props: Props) {
 
 export default function MediaCard() {
   const goodsList = [
-    { id: 1, goodName: "ハンバーガー" },
-    { id: 2, goodName: "サンドイッチ" },
-    { id: 3, goodName: "寿司" },
-    { id: 4, goodName: "ケーキ" },
-    { id: 5, goodName: "ドーナツ" },
+    {
+      id: 1,
+      goodName: "ハンバーガー",
+      goodImageUrl: "https://picsum.photos/200/300",
+    },
+    {
+      id: 2,
+      goodName: "サンドイッチ",
+      goodImageUrl: "https://picsum.photos/200/300",
+    },
+    {
+      id: 3,
+      goodName: "寿司",
+      goodImageUrl: "https://picsum.photos/200/300",
+    },
+    {
+      id: 4,
+      goodName: "ケーキ",
+      goodImageUrl: "https://picsum.photos/200/300",
+    },
+    {
+      id: 5,
+      goodName: "ドーナツ",
+      goodImageUrl: "https://picsum.photos/200/300",
+    },
   ];
   return (
     <Box
@@ -69,7 +90,11 @@ export default function MediaCard() {
       }}
     >
       {goodsList.map((good) => (
-        <ProductCard key={good.id} goodName={good.goodName}></ProductCard>
+        <ProductCard
+          key={good.id}
+          goodName={good.goodName}
+          goodImageUrl={good.goodImageUrl}
+        ></ProductCard>
       ))}
     </Box>
   );
