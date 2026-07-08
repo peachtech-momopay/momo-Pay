@@ -5,7 +5,11 @@ import Typography from "@mui/material/Typography";
 import CardActionArea from "@mui/material/CardActionArea";
 import Box from "@mui/material/Box";
 
-function ProductCard() {
+type Props = {
+  goodName: string;
+};
+
+function ProductCard(props: Props) {
   return (
     <Card sx={{ maxWidth: 200, flexShrink: 0 }}>
       <CardActionArea>
@@ -39,7 +43,7 @@ function ProductCard() {
               variant="subtitle1"
               component="div"
             >
-              Nintendo Switch 2 Proコントローラー 限定カラー
+              {props.goodName}
             </Typography>
           </CardContent>
         </CardMedia>
@@ -49,6 +53,13 @@ function ProductCard() {
 }
 
 export default function MediaCard() {
+  const goodsList = [
+    { id: 1, goodName: "ハンバーガー" },
+    { id: 2, goodName: "サンドイッチ" },
+    { id: 3, goodName: "寿司" },
+    { id: 4, goodName: "ケーキ" },
+    { id: 5, goodName: "ドーナツ" },
+  ];
   return (
     <Box
       sx={{
@@ -57,11 +68,9 @@ export default function MediaCard() {
         gap: 1.5,
       }}
     >
-      <ProductCard />
-      <ProductCard />
-      <ProductCard />
-      <ProductCard />
-      <ProductCard />
+      {goodsList.map((good) => (
+        <ProductCard key={good.id} goodName={good.goodName}></ProductCard>
+      ))}
     </Box>
   );
 }
