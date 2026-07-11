@@ -24,7 +24,7 @@ function ProductCard(props: Props) {
           }}
           image={props.goodImageUrl}
           title={props.goodName}
-        ></CardMedia>
+        />
         <Typography
           sx={{
             WebkitLineClamp: 2,
@@ -37,7 +37,9 @@ function ProductCard(props: Props) {
         >
           {props.goodName}
         </Typography>
-        <Typography sx={{ textAlign: "left" }}>{props.goodPrice}円</Typography>
+        <Typography sx={{ textAlign: "left" }} variant="body1" component="div">
+          {props.goodPrice}円
+        </Typography>
       </CardActionArea>
     </Card>
   );
