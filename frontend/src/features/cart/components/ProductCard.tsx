@@ -12,28 +12,33 @@ type Props = {
 
 function ProductCard(props: Props) {
   return (
-    <Card sx={{ maxWidth: 200, flexShrink: 0 }}>
+    <Card sx={{ maxWidth: 200, flexShrink: 0, mr: "auto", ml: "auto" }}>
       <CardActionArea>
         <CardMedia
-          sx={{ height: 200, width: 150, position: "relative" }}
+          sx={{
+            height: 200,
+            width: 150,
+            position: "relative",
+            display: "grid",
+            gridTempleteColumns: "repeat(2, 1fr)",
+          }}
           image={props.goodImageUrl}
           title={props.goodName}
         ></CardMedia>
+        <Typography
+          sx={{
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: "vertical",
+            overflow: "hidden",
+            textAlign: "left",
+          }}
+          variant="body2"
+          component="div"
+        >
+          {props.goodName}
+        </Typography>
+        <Typography sx={{ textAlign: "left" }}>{props.goodPrice}円</Typography>
       </CardActionArea>
-      <Typography
-        sx={{
-          display: "-webkit-box",
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: "vertical",
-          overflow: "hidden",
-          textAlign: "left",
-        }}
-        variant="body2"
-        component="div"
-      >
-        {props.goodName}
-      </Typography>
-      <Typography sx={{ textAlign: "left" }}>{props.goodPrice}円</Typography>
     </Card>
   );
 }
@@ -74,8 +79,8 @@ export default function MediaCard() {
   return (
     <Box
       sx={{
-        display: "flex",
-        overflowX: "scroll",
+        display: "grid",
+        gridTemplateColumns: "1fr 1fr",
         gap: 1.5,
       }}
     >
