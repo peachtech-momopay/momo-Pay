@@ -1,10 +1,18 @@
-import { useBarcodeScanner } from "../../../../../frontend/src/hooks/useBarcodeScanner.ts";
-export default function BarcodeReader() {
-  const { scanResult } = useBarcodeScanner();
+
+import { useBarcodeScanner } from "../../../hooks/useBarcodeScanner";
+
+type BarcodeReaderProps = {
+  onScan: (janCode: string) => void;
+};
+
+export default function BarcodeReader({
+  onScan,
+}: BarcodeReaderProps) {
+  const { scanResult, error } = useBarcodeScanner(onScan);
 
   return (
     <div style={{ textAlign: "center" }}>
-      <h2>バーコードを読み取ってください</h2>
+      <h2>JANコードを読み取ってください</h2>
 
       <div
         id="reader"
@@ -13,6 +21,12 @@ export default function BarcodeReader() {
           margin: "0 auto",
         }}
       />
+
+      {error && (
+        <p role="alert" style={{ color: "red" }}>
+          {error}
+        </p>
+      )}
 
       {scanResult && (
         <div style={{ marginTop: "20px" }}>

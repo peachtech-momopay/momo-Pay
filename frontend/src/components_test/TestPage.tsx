@@ -6,7 +6,7 @@ import Input from "../components/Input.tsx";
 import LoadingSpinner from "../components/LoadingSpinner.tsx";
 import Modal from "../components/Modal.tsx";
 import Toast from "../components/Toast.tsx";
-import QRCodeReader from "../features/cart/components/BarcodeReader.tsx";
+import BarcodeReader from "../features/cart/components/BarcodeReader.tsx";
 
 const TestPage: React.FC = () => {
   return (
@@ -23,7 +23,10 @@ const TestPage: React.FC = () => {
       <LoadingSpinner />
       <Modal />
       <Toast message="test-toast" />
-      <QRCodeReader />
+      <BarcodeReader
+        onScan={(janCode: string) => {
+        console.log("読み取ったJANコード:", janCode);
+        }}/>
     </div>
   );
 };

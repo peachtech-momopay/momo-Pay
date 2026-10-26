@@ -1,51 +1,111 @@
-import { useEffect, useState } from "react";
-import { Html5Qrcode } from "html5-qrcode";
+
+import { useEffect, useRef, useState } from "react";
+import {
+  Html5Qrcode,
+  Html5QrcodeSupportedFormats,
+} from "html5-qrcode";
 
 const stopAndClear = async (reader: Html5Qrcode) => {
   try {
-    await reader.stop();
+    if (reader.isScanning) {
+      await reader.stop();
+    }
   } catch {
-    // ignore
+    // 停止処理のエラーを処理する
   }
+
   try {
     reader.clear();
   } catch {
-    // ignore
+    // 既にクリアされている場合など
   }
 };
 
-export const useBarcodeScanner = () => {
+// JAN-13の桁数とチェックデジットを検証する
+const isValidJan13 = (code: string): boolean => {
+  if (!/^\d{13}$/.test(code)) {
+    return false;
+  }
+
+  const digits = code.split("").map(Number);
+
+  const sum = digits
+    .slice(0, 12)
+    .reduce((total, digit, index) => {
+      return total + digit * (index % 2 === 0 ? 1 : 3);
+    }, 0);
+
+  const checkDigit = (10 - (sum % 10)) % 10;
+
+  return checkDigit === digits[12];
+};
+
+export const useBarcodeScanner = (
+  onScan: (janCode: string) => void,
+) => {
   const [scanResult, setScanResult] = useState("");
+  const [error, setError] = useState("");
+
+  // 直前に通知したコードを保持し、連続通知を防ぐ
+  const lastCodeRef = useRef<string | null>(null);
+
+  // 最新のコールバックを参照する
+  const onScanRef = useRef(onScan);
+
+  useEffect(() => {
+    onScanRef.current = onScan;
+  }, [onScan]);
 
   useEffect(() => {
     let cancelled = false;
-    const reader = new Html5Qrcode("reader");
+    const reader = new Html5Qrcode("reader", {
+      formatsToSupport: [
+        Html5QrcodeSupportedFormats.EAN_13,
+      ],
+      verbose: false,
+    });
 
     const startPromise = reader.start(
       { facingMode: "environment" },
       {
         fps: 10,
-        qrbox: { width: 250, height: 250 },
+        qrbox: { width: 300, height: 150 },
       },
       (decodedText) => {
         if (cancelled) return;
+
+        // JAN-13以外、またはチェックデジットが不正なコードは無視
+        if (!isValidJan13(decodedText)) return;
+
+        // 同じコードが連続して検出されても再通知しない
+        if (lastCodeRef.current === decodedText) return;
+
+        lastCodeRef.current = decodedText;
         setScanResult(decodedText);
-        void stopAndClear(reader);
+        onScanRef.current(decodedText);
       },
       () => {
-        // QRコードが写っていないときは何もしない
+        // 読み取り失敗は通常のため、何もしない
       },
     );
+
     void startPromise.catch(() => {
-      // カメラの許可がない、カメラがないなどで起動できなかったとき
+      if (!cancelled) {
+        setError("カメラを起動できませんでした。カメラの使用許可を確認してください。");
+      }
     });
 
-    // 画面から QRCodeReader が消えるときに実行される（ページ移動など）
     return () => {
       cancelled = true;
-      void startPromise.then(() => stopAndClear(reader)).catch(() => {});
+
+      // 起動完了後に停止することで、起動中の離脱にも対応
+      void startPromise
+        .then(() => stopAndClear(reader))
+        .catch(() => {
+          // 起動失敗時は停止処理を行わない
+        });
     };
   }, []);
 
-  return { scanResult };
+  return { scanResult, error };
 };
