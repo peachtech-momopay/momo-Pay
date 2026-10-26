@@ -1,10 +1,10 @@
-import { useBarcodeScanner } from "../hooks/useBarcodeScanner";
+import { useBarcodeScanner } from "../../../../../frontend/src/hooks/useBarcodeScanner.ts";
 export default function BarcodeReader() {
   const { scanResult } = useBarcodeScanner();
 
   return (
     <div style={{ textAlign: "center" }}>
-      <h2>QRコードを読み取ってください</h2>
+      <h2>バーコードを読み取ってください</h2>
 
       <div
         id="reader"
