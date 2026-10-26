@@ -14,7 +14,7 @@ const stopAndClear = async (reader: Html5Qrcode) => {
   }
 };
 
-export const useQRCodeScanner = () => {
+export const useBarcodeScanner = () => {
   const [scanResult, setScanResult] = useState("");
 
   useEffect(() => {
