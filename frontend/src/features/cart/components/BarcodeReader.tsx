@@ -1,4 +1,4 @@
-import { useBarcodeScanner } from "../../../hooks/useBarcodeScanner";
+import { useBarcodeScanner } from "../hooks/useBarcodeScanner";
 export default function BarcodeReader() {
   const { scanResult } = useBarcodeScanner();
 
