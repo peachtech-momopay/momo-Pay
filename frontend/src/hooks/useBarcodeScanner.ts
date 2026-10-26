@@ -98,7 +98,6 @@ export const useBarcodeScanner = (
           },
         );
 
-        console.log("カメラ起動完了");
 
         // 起動中に画面を離れていた場合も停止する
         if (cancelled) {
@@ -130,7 +129,6 @@ export const useBarcodeScanner = (
       const cleanupTask = cameraQueue.then(async () => {
         if (reader) {
           await stopAndClear(reader);
-          console.log("カメラ停止完了");
         }
       });
 

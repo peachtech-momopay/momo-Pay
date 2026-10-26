@@ -9,7 +9,7 @@ export default function BarcodeReader({ onScan }: BarcodeReaderProps) {
   const { scanResult, error } = useBarcodeScanner(onScan);
 
   useEffect(() => {
-    console.log("BarcodeReader: マウント");
+      console.log("BarcodeReader: マウント");
 
     return () => {
       console.log("BarcodeReader: アンマウント");
