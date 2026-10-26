@@ -1,6 +1,6 @@
-import { useQRCodeScanner } from "../../../hooks/useQRCodeScanner";
-export default function QRCodeReader() {
-  const { scanResult } = useQRCodeScanner();
+import { useBarcodeScanner } from "../../../hooks/useBarcodeScanner";
+export default function BarcodeReader() {
+  const { scanResult } = useBarcodeScanner();
 
   return (
     <div style={{ textAlign: "center" }}>

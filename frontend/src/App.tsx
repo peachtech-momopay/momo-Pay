@@ -2,7 +2,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import TestPage from "./components_test/TestPage";
 import Button from "./components/Button";
 // import CartPage from "./features/cart/CartPage";
-import QRCodeReader from "./features/cart/components/QRCodeReader";
+import QRCodeReader from "./features/cart/components/BarcodeReader";
 import Fotter from "./components/Fotter";
 import Header from "./components/Header";
 import Input from "./components/Input";
