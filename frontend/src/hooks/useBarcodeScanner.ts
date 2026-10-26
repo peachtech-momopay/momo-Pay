@@ -5,6 +5,23 @@ import {
   Html5QrcodeSupportedFormats,
 } from "html5-qrcode";
 
+// カメラの起動・停止処理を全インスタンス間で直列化する
+let cameraQueue: Promise<void> = Promise.resolve();
+
+const isValidJan13 = (code: string): boolean => {
+  if (!/^\d{13}$/.test(code)) return false;
+
+  const digits = code.split("").map(Number);
+
+  const sum = digits.slice(0, 12).reduce(
+    (total, digit, index) =>
+      total + digit * (index % 2 === 0 ? 1 : 3),
+    0,
+  );
+
+  return (10 - (sum % 10)) % 10 === digits[12];
+};
+
 const stopAndClear = async (reader: Html5Qrcode) => {
   try {
     if (reader.isScanning) {
@@ -21,36 +38,14 @@ const stopAndClear = async (reader: Html5Qrcode) => {
   }
 };
 
-// JAN-13の桁数とチェックデジットを検証する
-const isValidJan13 = (code: string): boolean => {
-  if (!/^\d{13}$/.test(code)) {
-    return false;
-  }
-
-  const digits = code.split("").map(Number);
-
-  const sum = digits
-    .slice(0, 12)
-    .reduce((total, digit, index) => {
-      return total + digit * (index % 2 === 0 ? 1 : 3);
-    }, 0);
-
-  const checkDigit = (10 - (sum % 10)) % 10;
-
-  return checkDigit === digits[12];
-};
-
 export const useBarcodeScanner = (
   onScan: (janCode: string) => void,
 ) => {
   const [scanResult, setScanResult] = useState("");
   const [error, setError] = useState("");
 
-  // 直前に通知したコードを保持し、連続通知を防ぐ
   const lastCodeRef = useRef<string | null>(null);
-  const lastScannedAtRef = useRef<number>(0);
-
-  // 最新のコールバックを参照する
+  const lastScannedAtRef = useRef(0);
   const onScanRef = useRef(onScan);
 
   useEffect(() => {
@@ -59,60 +54,87 @@ export const useBarcodeScanner = (
 
   useEffect(() => {
     let cancelled = false;
-    const reader = new Html5Qrcode("reader", {
-      formatsToSupport: [
-        Html5QrcodeSupportedFormats.EAN_13,
-      ],
-      verbose: false,
-    });
+    let reader: Html5Qrcode | null = null;
 
-    const startPromise = reader.start(
-      { facingMode: "environment" },
-      {
-        fps: 10,
-        qrbox: { width: 300, height: 150 },
-      },
-    (decodedText) => {
+    const startTask = cameraQueue.then(async () => {
       if (cancelled) return;
-      if (!isValidJan13(decodedText)) return;
 
-      const now = Date.now();
+      const currentReader = new Html5Qrcode("reader", {
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.EAN_13,
+        ],
+        verbose: false,
+      });
 
-  // 同じJANコードを1.5秒以内に再検出したら無視する
-    if (
-      lastCodeRef.current === decodedText &&
-      now - lastScannedAtRef.current < 1500
-    ) {
-      return;
-    }
+      reader = currentReader;
 
-  // 読み取り情報を更新
-    lastCodeRef.current = decodedText;
-    lastScannedAtRef.current = now;
+      try {
+        await currentReader.start(
+          { facingMode: "environment" },
+          {
+            fps: 10,
+            qrbox: { width: 300, height: 150 },
+          },
+          (decodedText) => {
+            if (cancelled || !isValidJan13(decodedText)) return;
 
-    setScanResult(decodedText);
-    onScanRef.current(decodedText);
-  },
-      () => {
-        // 読み取り失敗は通常のため、何もしない
-      },
-    );
+            const now = Date.now();
 
-    void startPromise.catch(() => {
-      if (!cancelled) {
-        setError("カメラを起動できませんでした。カメラの使用許可を確認してください。");
+            if (
+              lastCodeRef.current === decodedText &&
+              now - lastScannedAtRef.current < 1500
+            ) {
+              return;
+            }
+
+            lastCodeRef.current = decodedText;
+            lastScannedAtRef.current = now;
+
+            setScanResult(decodedText);
+            onScanRef.current(decodedText);
+          },
+          () => {
+            // 読み取り失敗は通常のため、何もしない
+          },
+        );
+
+        console.log("カメラ起動完了");
+
+        // 起動中に画面を離れていた場合も停止する
+        if (cancelled) {
+          await stopAndClear(currentReader);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.error("カメラ起動エラー:", err);
+          setError(
+            "カメラを起動できませんでした。カメラの使用許可を確認してください。",
+          );
+        }
+
+        try {
+          currentReader.clear();
+        } catch {
+          // クリアできない場合
+        }
       }
     });
+
+    // エラーがあっても後続の起動処理を継続できるようにする
+    cameraQueue = startTask.catch(() => {});
 
     return () => {
       cancelled = true;
 
-      // 起動完了後に停止することで、起動中の離脱にも対応
-      void startPromise
-        .then(() => stopAndClear(reader))
-        .catch(() => {
-          // 起動失敗時は停止処理を行わない
-        });
+      // 起動処理が完了してから停止する
+      const cleanupTask = cameraQueue.then(async () => {
+        if (reader) {
+          await stopAndClear(reader);
+          console.log("カメラ停止完了");
+        }
+      });
+
+      cameraQueue = cleanupTask.catch(() => {});
     };
   }, []);
 
