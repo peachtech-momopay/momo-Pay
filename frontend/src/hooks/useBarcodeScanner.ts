@@ -48,6 +48,7 @@ export const useBarcodeScanner = (
 
   // 直前に通知したコードを保持し、連続通知を防ぐ
   const lastCodeRef = useRef<string | null>(null);
+  const lastScannedAtRef = useRef<number>(0);
 
   // 最新のコールバックを参照する
   const onScanRef = useRef(onScan);
@@ -71,19 +72,27 @@ export const useBarcodeScanner = (
         fps: 10,
         qrbox: { width: 300, height: 150 },
       },
-      (decodedText) => {
-        if (cancelled) return;
+    (decodedText) => {
+      if (cancelled) return;
+      if (!isValidJan13(decodedText)) return;
 
-        // JAN-13以外、またはチェックデジットが不正なコードは無視
-        if (!isValidJan13(decodedText)) return;
+      const now = Date.now();
 
-        // 同じコードが連続して検出されても再通知しない
-        if (lastCodeRef.current === decodedText) return;
+  // 同じJANコードを1.5秒以内に再検出したら無視する
+    if (
+      lastCodeRef.current === decodedText &&
+      now - lastScannedAtRef.current < 1500
+    ) {
+      return;
+    }
 
-        lastCodeRef.current = decodedText;
-        setScanResult(decodedText);
-        onScanRef.current(decodedText);
-      },
+  // 読み取り情報を更新
+    lastCodeRef.current = decodedText;
+    lastScannedAtRef.current = now;
+
+    setScanResult(decodedText);
+    onScanRef.current(decodedText);
+  },
       () => {
         // 読み取り失敗は通常のため、何もしない
       },
