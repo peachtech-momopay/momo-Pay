@@ -1,0 +1,75 @@
+# バックエンド（Go + Gin）の CI
+#
+# 実行時間を節約するための設定:
+#   - PR を作った時・更新した時だけ実行（main への push では実行しない）
+#   - Draft PR では実行しない（Ready for review にした時点で実行）
+#   - backend/ 以下に変更があった PR だけ実行
+#   - 同じ PR に新しい push が来たら、古い実行は自動でキャンセル
+#   - Go モジュールと golangci-lint の結果をキャッシュ
+#   - 1 ジョブにまとめて、ジョブごとの分単位切り上げを減らす
+#
+# ディレクトリ名が backend でない場合は、このファイル内の「backend」を一括置換してください。
+
+name: Backend CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+  workflow_dispatch: # Actions タブから手動実行もできる
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read # golangci-lint の only-new-issues が PR の差分を読むために必要
+
+jobs:
+  check:
+    name: fmt / lint / build / test
+    if: github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10 # 無限ループ等で枠を使い切らないための保険
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: コードを取得
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Go をセットアップ
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod # go.mod の go バージョンに合わせる
+          cache-dependency-path: backend/go.sum
+
+      - name: gofmt チェック
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "::error::gofmt されていないファイルがあります。ローカルで 'gofmt -w .' を実行してから push してください"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15
+          working-directory: backend
+          # PR で新しく増えた問題だけを指摘する（既存コードの指摘で CI が真っ赤にならないように）
+          only-new-issues: true
+
+      - name: ビルド
+        run: go build ./...
+
+      - name: テスト
+        # Supabase などの外部サービスが必要なテストは testing.Short() でスキップし、
+        # ここを `go test -short ./...` にするのがおすすめ
+        run: go test ./...
