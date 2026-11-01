@@ -1,32 +1,38 @@
 package repositories
 
 import (
+	"context"
 	"errors"
-	"time"
 
 	"backend/models"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type ProductRepository interface {
 	GetByBarcode(barcode string) (*models.Product, error)
 }
 
-type productRepository struct{}
+type productRepository struct {
+	db *pgxpool.Pool
+}
 
-func NewProductRepository() ProductRepository {
-	return &productRepository{}
+func NewProductRepository(db *pgxpool.Pool) ProductRepository {
+	return &productRepository{db: db}
 }
 
 func (r *productRepository) GetByBarcode(barcode string) (*models.Product, error) {
-	// TODO: DB実装に差し替える
-	if barcode == "" {
+	var p models.Product
+	err := r.db.QueryRow(context.Background(),
+		`SELECT id, barcode, name, normal_price, created_at FROM products WHERE barcode = $1`,
+		barcode,
+	).Scan(&p.ID, &p.Barcode, &p.Name, &p.NormalPrice, &p.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errors.New("product not found")
 	}
-	return &models.Product{
-		ID:          1,
-		Barcode:     barcode,
-		Name:        "午後の紅茶 ストレートティー",
-		NormalPrice: 150,
-		CreatedAt:   time.Now(),
-	}, nil
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
 }

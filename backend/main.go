@@ -1,6 +1,10 @@
 package main
 
 import (
+	"context"
+	"log"
+
+	"backend/config"
 	"backend/controllers"
 	"backend/repositories"
 	"backend/usecases"
@@ -9,9 +13,17 @@ import (
 )
 
 func main() {
+	config.LoadEnv()
+
+	db, err := config.NewDB(context.Background())
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
 	r := gin.Default()
 
-	productRepo := repositories.NewProductRepository()
+	productRepo := repositories.NewProductRepository(db)
 	productUsecase := usecases.NewProductUsecase(productRepo)
 	productCtrl := controllers.NewProductController(productUsecase)
 
