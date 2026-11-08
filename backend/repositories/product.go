@@ -25,9 +25,10 @@ func NewProductRepository(db *pgxpool.Pool) ProductRepository {
 func (r *productRepository) GetByBarcode(barcode string) (*models.Product, error) {
 	var p models.Product
 	err := r.db.QueryRow(context.Background(),
-		`SELECT id, barcode, name, normal_price, created_at FROM products WHERE barcode = $1`,
+		`SELECT id, store_id, barcode, name, price, quantity, created_at, updated_at
+		 FROM products WHERE barcode = $1`,
 		barcode,
-	).Scan(&p.ID, &p.Barcode, &p.Name, &p.NormalPrice, &p.CreatedAt)
+	).Scan(&p.ID, &p.StoreID, &p.Barcode, &p.Name, &p.Price, &p.Quantity, &p.CreatedAt, &p.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errors.New("product not found")
 	}
