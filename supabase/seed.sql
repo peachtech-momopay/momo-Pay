@@ -154,15 +154,6 @@ SET row_security = off;
 
 
 --
--- Data for Name: products; Type: TABLE DATA; Schema: public; Owner: postgres
---
-
-INSERT INTO "public"."products" ("id", "created_at", "barcode", "name", "normal_price") VALUES
-	(5, '2026-06-27 14:12:18+00', '2', 'dummy2', 1),
-	(1, '2026-06-27 14:05:00+00', '1', 'dummy', 0);
-
-
---
 -- Data for Name: buckets; Type: TABLE DATA; Schema: storage; Owner: supabase_storage_admin
 --
 
@@ -227,13 +218,6 @@ INSERT INTO "public"."products" ("id", "created_at", "barcode", "name", "normal_
 --
 
 SELECT pg_catalog.setval('"auth"."refresh_tokens_id_seq"', 1, false);
-
-
---
--- Name: products_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
---
-
-SELECT pg_catalog.setval('"public"."products_id_seq"', 5, true);
 
 
 --
