@@ -1,5 +1,55 @@
 # momo-Pay
 
+## ローカルDBとデモアカウント
+
+### シードデータを入れる
+
+Docker Desktop を起動してから、リポジトリのフォルダで次のコマンドを打ちます。
+
+```
+npx supabase start
+npx supabase db reset
+```
+
+`db reset` をすると DB が作り直され、全員の手元に同じデータが入ります。
+
+- 店舗「トラコン」（招待コード `local-dev-code`）
+- 商品10個。確認用に次の3つがあります
+  - チョコ（30円）：50円未満の確認用
+  - パン（在庫1）：在庫不足→返金の確認用
+  - グミ（在庫0）：在庫切れの確認用
+- 開発用の固定ユーザー（下で説明します）
+
+自分で作ったユーザーも消えるので、reset したらデモアカウントを作り直してください。
+
+### デモアカウントを作る
+
+サインアップ画面はまだないので、ログインに使うアカウントは Studio で作ります。
+
+1. Studio（http://127.0.0.1:54323）を開き、Authentication → Users → Add user → Create new user を選ぶ
+2. メールに `demo-user@example.com`、パスワードに好きな値（ローカル専用）を入れ、**Auto Confirm User にチェックを入れて**作る
+3. 同じ手順で `demo-staff@example.com` を作る
+4. SQL Editor で次を実行し、demo-staff をスタッフにする
+
+```sql
+update public.profiles
+set role = 'staff', store_id = 1
+where id = (select id from auth.users where email = 'demo-staff@example.com');
+```
+
+profiles の行はユーザーを作ったときに DB のトリガーで自動的にできる（role は user）ので、自分で作る必要はありません。
+Table Editor で profiles を開くと確認できます。
+
+### 開発用の固定ユーザー
+
+`db reset` で、id が `00000000-0000-0000-0000-00000000d001`（`dev-user@example.com`）のユーザーが入ります。
+パスワードがないのでログインには使えません。ログイン機能ができるまで、Go で「ログイン中のユーザー」の代わりに使います（BE-2a）。
+
+### うまくいかないとき
+
+- Studio でユーザーを削除できない：先に profiles の行を削除してください（profiles はユーザーと一緒に消えない設定にしているため）
+- `db reset` の直後に Authentication の画面がエラーになる：`npx supabase stop` → `npx supabase start` で直ります
+
 ## Stripeのつなげ方
 
 ### Stripe CLI をインストールする
