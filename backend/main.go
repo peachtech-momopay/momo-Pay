@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"os"
 
 	"backend/config"
 	"backend/controllers"
@@ -14,6 +15,16 @@ import (
 
 func main() {
 	config.LoadEnv()
+
+	// DevAuth（仮の認証）を使っている間の起動時チェック。BE-2 で本物の認証に差し替えたら消す
+	if os.Getenv("APP_ENV") == "production" {
+		log.Fatal("本番では DevAuth を使えません。BE-2 の本物の認証に差し替えてください")
+	}
+	devUserID := os.Getenv("DEV_USER_ID")
+	if devUserID == "" {
+		log.Fatal("DEV_USER_ID が未設定です（supabase/seed.sql の開発用ユーザーの id）")
+	}
+	log.Printf("DevAuth: すべてのリクエストを開発用ユーザー %s（store_id=1）として扱います", devUserID)
 
 	db, err := config.NewDB(context.Background())
 	if err != nil {
