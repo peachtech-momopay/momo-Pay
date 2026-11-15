@@ -51,10 +51,7 @@ func main() {
 		authed := api.Group("")
 		authed.Use(middleware.DevAuth(devUserID, 1)) // BE-2 で本物の認証に差し替える
 		{
-			product := authed.Group("/product")
-			{
-				product.GET("/:barcode", productCtrl.GetByBarcode)
-			}
+			authed.GET("/products/scan", productCtrl.Scan)
 		}
 	}
 
