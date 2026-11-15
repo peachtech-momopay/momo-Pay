@@ -43,7 +43,7 @@ func main() {
 		c.JSON(200, gin.H{"message": "pong"})
 	})
 
-	api := r.Group("/api")
+	api := r.Group("/api/v1") // パスはすべて /api/v1 から始める（docs/api.md）
 	{
 		// /webhooks/stripe はログイン不要（Stripe の署名で確かめる）なので、authed の外のここに置く
 
