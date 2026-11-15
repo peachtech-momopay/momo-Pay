@@ -12,7 +12,6 @@ import (
 var ErrProductNotFound = errors.New("product not found")
 
 type ProductService interface {
-	GetByBarcode(barcode string) (*response.ProductGetByBarcode, error)
 	Scan(ctx context.Context, storeID int64, barcode string) (*response.ProductScan, error)
 }
 
@@ -22,14 +21,6 @@ type productService struct {
 
 func NewProductService(productRepo repositories.ProductRepository) ProductService {
 	return &productService{productRepo: productRepo}
-}
-
-func (s *productService) GetByBarcode(barcode string) (*response.ProductGetByBarcode, error) {
-	product, err := s.productRepo.GetByBarcode(barcode)
-	if err != nil {
-		return nil, err
-	}
-	return response.NewProductGetByBarcode(product), nil
 }
 
 // Scan は、スキャンした商品を返す。在庫が0でもエラーにはせず、InStock を false にする

@@ -15,10 +15,6 @@ type fakeProductRepo struct {
 	err     error
 }
 
-func (f *fakeProductRepo) GetByBarcode(string) (*models.Product, error) {
-	return nil, errors.New("not used")
-}
-
 func (f *fakeProductRepo) FindByStoreAndBarcode(context.Context, int64, string) (*models.Product, error) {
 	return f.product, f.err
 }

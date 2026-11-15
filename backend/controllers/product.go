@@ -19,22 +19,6 @@ func NewProductController(service services.ProductService) *ProductController {
 	return &ProductController{service: service}
 }
 
-func (ctrl *ProductController) GetByBarcode(c *gin.Context) {
-	req, err := request.NewGetProductByBarcode(c)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
-	product, err := ctrl.service.GetByBarcode(req.Barcode)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
-		return
-	}
-
-	c.JSON(http.StatusOK, product)
-}
-
 // Scan は GET /products/scan。店舗とバーコードから商品を1件返す（docs/api.md）
 func (ctrl *ProductController) Scan(c *gin.Context) {
 	var q request.ScanQuery

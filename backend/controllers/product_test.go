@@ -23,10 +23,6 @@ type fakeProductService struct {
 	gotBarcode string
 }
 
-func (f *fakeProductService) GetByBarcode(string) (*response.ProductGetByBarcode, error) {
-	return nil, errors.New("not used")
-}
-
 func (f *fakeProductService) Scan(_ context.Context, storeID int64, barcode string) (*response.ProductScan, error) {
 	f.called = true
 	f.gotStoreID = storeID
