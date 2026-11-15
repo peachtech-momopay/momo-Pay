@@ -7,6 +7,7 @@ import (
 
 	"backend/config"
 	"backend/controllers"
+	"backend/middleware"
 	"backend/repositories"
 	"backend/usecases"
 
@@ -44,9 +45,16 @@ func main() {
 
 	api := r.Group("/api")
 	{
-		product := api.Group("/product")
+		// /webhooks/stripe はログイン不要（Stripe の署名で確かめる）なので、authed の外のここに置く
+
+		// ログインが必要なルート。ハンドラは middleware.UserID(c)・middleware.StoreID(c) で呼んだ人を取る
+		authed := api.Group("")
+		authed.Use(middleware.DevAuth(devUserID, 1)) // BE-2 で本物の認証に差し替える
 		{
-			product.GET("/:barcode", productCtrl.GetByBarcode)
+			product := authed.Group("/product")
+			{
+				product.GET("/:barcode", productCtrl.GetByBarcode)
+			}
 		}
 	}
 
