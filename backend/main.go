@@ -9,7 +9,7 @@ import (
 	"backend/controllers"
 	"backend/middleware"
 	"backend/repositories"
-	"backend/usecases"
+	"backend/services"
 
 	"github.com/gin-gonic/gin"
 )
@@ -36,8 +36,8 @@ func main() {
 	r := gin.Default()
 
 	productRepo := repositories.NewProductRepository(db)
-	productUsecase := usecases.NewProductUsecase(productRepo)
-	productCtrl := controllers.NewProductController(productUsecase)
+	productService := services.NewProductService(productRepo)
+	productCtrl := controllers.NewProductController(productService)
 
 	r.GET("/ping", func(c *gin.Context) {
 		c.JSON(200, gin.H{"message": "pong"})

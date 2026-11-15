@@ -4,17 +4,17 @@ import (
 	"net/http"
 
 	"backend/dto/request"
-	"backend/usecases"
+	"backend/services"
 
 	"github.com/gin-gonic/gin"
 )
 
 type ProductController struct {
-	usecase usecases.ProductUsecase
+	service services.ProductService
 }
 
-func NewProductController(usecase usecases.ProductUsecase) *ProductController {
-	return &ProductController{usecase: usecase}
+func NewProductController(service services.ProductService) *ProductController {
+	return &ProductController{service: service}
 }
 
 func (ctrl *ProductController) GetByBarcode(c *gin.Context) {
@@ -24,7 +24,7 @@ func (ctrl *ProductController) GetByBarcode(c *gin.Context) {
 		return
 	}
 
-	product, err := ctrl.usecase.GetByBarcode(req.Barcode)
+	product, err := ctrl.service.GetByBarcode(req.Barcode)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 		return
