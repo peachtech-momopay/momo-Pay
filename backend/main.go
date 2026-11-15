@@ -9,7 +9,7 @@ import (
 	"backend/controllers"
 	"backend/middleware"
 	"backend/repositories"
-	"backend/usecases"
+	"backend/services"
 
 	"github.com/gin-gonic/gin"
 )
@@ -36,14 +36,14 @@ func main() {
 	r := gin.Default()
 
 	productRepo := repositories.NewProductRepository(db)
-	productUsecase := usecases.NewProductUsecase(productRepo)
-	productCtrl := controllers.NewProductController(productUsecase)
+	productService := services.NewProductService(productRepo)
+	productCtrl := controllers.NewProductController(productService)
 
 	r.GET("/ping", func(c *gin.Context) {
 		c.JSON(200, gin.H{"message": "pong"})
 	})
 
-	api := r.Group("/api")
+	api := r.Group("/api/v1") // パスはすべて /api/v1 から始める（docs/api.md）
 	{
 		// /webhooks/stripe はログイン不要（Stripe の署名で確かめる）なので、authed の外のここに置く
 
@@ -51,10 +51,7 @@ func main() {
 		authed := api.Group("")
 		authed.Use(middleware.DevAuth(devUserID, 1)) // BE-2 で本物の認証に差し替える
 		{
-			product := authed.Group("/product")
-			{
-				product.GET("/:barcode", productCtrl.GetByBarcode)
-			}
+			authed.GET("/products/scan", productCtrl.Scan)
 		}
 	}
 
