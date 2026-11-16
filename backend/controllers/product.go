@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"backend/dto/request"
+	"backend/middleware"
 	"backend/services"
 
 	"github.com/gin-gonic/gin"
@@ -40,4 +41,17 @@ func (ctrl *ProductController) Scan(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, product)
+}
+
+// ListForStaff は GET /staff/products。スタッフの店舗の商品一覧を返す（docs/api.md）。
+// 店舗はリクエストからは取らず、ミドルウェアが入れた store_id を使う（ほかの店の商品を見られないようにするため）
+func (ctrl *ProductController) ListForStaff(c *gin.Context) {
+	products, err := ctrl.service.ListByStore(c.Request.Context(), middleware.StoreID(c))
+	if err != nil {
+		log.Printf("GET /staff/products: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+		return
+	}
+
+	c.JSON(http.StatusOK, products)
 }

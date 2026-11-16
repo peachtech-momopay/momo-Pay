@@ -52,6 +52,12 @@ func main() {
 		authed.Use(middleware.DevAuth(devUserID, 1)) // BE-2 で本物の認証に差し替える
 		{
 			authed.GET("/products/scan", productCtrl.Scan)
+
+			// スタッフ用のルート。BE-2 で RequireStaff（スタッフ以外は 403）を付ける
+			staff := authed.Group("/staff")
+			{
+				staff.GET("/products", productCtrl.ListForStaff)
+			}
 		}
 	}
 
