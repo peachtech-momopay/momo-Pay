@@ -23,6 +23,7 @@ const uniqueViolation = "23505"
 type ProductRepository interface {
 	FindByStoreAndBarcode(ctx context.Context, storeID int64, barcode string) (*models.Product, error)
 	ListByStore(ctx context.Context, storeID int64) ([]models.Product, error)
+	ListByStoreAndIDs(ctx context.Context, storeID int64, ids []int64) ([]models.Product, error)
 	Create(ctx context.Context, p *models.Product) (*models.Product, error)
 }
 
@@ -72,6 +73,36 @@ func (r *productRepository) ListByStore(ctx context.Context, storeID int64) ([]m
 	for rows.Next() {
 		p := models.Product{StoreID: storeID}
 		if err := rows.Scan(&p.ID, &p.Barcode, &p.Name, &p.Price, &p.Quantity); err != nil {
+			return nil, err
+		}
+		products = append(products, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return products, nil
+}
+
+// ListByStoreAndIDs は、店舗の商品のうち ids に入っているものを id の順に返す（決済で価格と在庫を読むため）。
+// 要る列（id・price・quantity）だけを読む。無い id・ほかの店の id は結果に入らないので、
+// 件数が ids より少なければ、どれかが無いということ（判定は services でする）
+func (r *productRepository) ListByStoreAndIDs(ctx context.Context, storeID int64, ids []int64) ([]models.Product, error) {
+	rows, err := r.db.Query(ctx,
+		`SELECT id, price, quantity
+		 FROM public.products
+		 WHERE store_id = $1 AND id = ANY($2)
+		 ORDER BY id`,
+		storeID, ids,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	products := []models.Product{}
+	for rows.Next() {
+		p := models.Product{StoreID: storeID}
+		if err := rows.Scan(&p.ID, &p.Price, &p.Quantity); err != nil {
 			return nil, err
 		}
 		products = append(products, p)
