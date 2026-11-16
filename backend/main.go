@@ -27,6 +27,12 @@ func main() {
 	}
 	log.Printf("DevAuth: すべてのリクエストを開発用ユーザー %s（store_id=1）として扱います", devUserID)
 
+	// POST /checkout で PaymentIntent を作るのに使う。無いと決済できないので起動時に止める
+	stripeSecretKey := os.Getenv("STRIPE_SECRET_KEY")
+	if stripeSecretKey == "" {
+		log.Fatal("STRIPE_SECRET_KEY が未設定です（Stripe ダッシュボードのテスト環境の sk_test_…）")
+	}
+
 	db, err := config.NewDB(context.Background())
 	if err != nil {
 		log.Fatal(err)
@@ -38,6 +44,10 @@ func main() {
 	productRepo := repositories.NewProductRepository(db)
 	productService := services.NewProductService(productRepo)
 	productCtrl := controllers.NewProductController(productService)
+
+	paymentRepo := repositories.NewPaymentRepository(db)
+	paymentService := services.NewPaymentService(productRepo, paymentRepo, services.NewStripeGateway(stripeSecretKey))
+	paymentCtrl := controllers.NewPaymentController(paymentService)
 
 	r.GET("/ping", func(c *gin.Context) {
 		c.JSON(200, gin.H{"message": "pong"})
@@ -52,6 +62,7 @@ func main() {
 		authed.Use(middleware.DevAuth(devUserID, 1)) // BE-2 で本物の認証に差し替える
 		{
 			authed.GET("/products/scan", productCtrl.Scan)
+			authed.POST("/checkout", paymentCtrl.Checkout) // role では止めない（スタッフでも通す）
 
 			// スタッフ用のルート。BE-2 で RequireStaff（スタッフ以外は 403）を付ける
 			staff := authed.Group("/staff")
