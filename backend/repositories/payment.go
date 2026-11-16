@@ -30,8 +30,9 @@ func (r *paymentRepository) CreateOrder(ctx context.Context, order *models.Order
 	if err != nil {
 		return "", err
 	}
-	// Commit のあとに呼んでも何もしない。途中で return したときだけ取り消しになる
-	defer tx.Rollback(ctx)
+	// 途中で return したときだけ取り消しになる。Commit のあとに呼ぶと pgx.ErrTxClosed が返るだけで何もしない。
+	// 取り消しに失敗しても、接続が閉じれば DB 側で取り消されるので、エラーは明示的に捨てる
+	defer func() { _ = tx.Rollback(ctx) }()
 
 	var orderID string
 	err = tx.QueryRow(ctx,
