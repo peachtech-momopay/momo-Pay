@@ -8,6 +8,7 @@ import (
 
 	"backend/dto/request"
 	"backend/models"
+	"backend/repositories"
 )
 
 // fakePaymentRepo は orders・order_items の DB の代わり。決めた値を返し、受け取った引数を覚える
@@ -36,6 +37,11 @@ func (f *fakePaymentRepo) SetPaymentIntentID(_ context.Context, orderID, payment
 	f.gotSetID = orderID
 	f.gotPIID = paymentIntentID
 	return f.setErr
+}
+
+// InTx は Checkout では使わない
+func (f *fakePaymentRepo) InTx(context.Context, func(repositories.PaymentTx) error) error {
+	return errors.New("InTx is not faked")
 }
 
 // fakeGateway は Stripe の代わり。決めた PaymentIntent を返し、受け取った引数を覚える
