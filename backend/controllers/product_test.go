@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"backend/dto/request"
@@ -16,15 +17,17 @@ import (
 )
 
 // fakeProductService は service の代わり。決めた値を返し、受け取った引数を覚える。
-// Scan は product を、ListByStore は list を返す
+// Scan は product を、ListByStore は list を、Create は created を返す
 type fakeProductService struct {
 	product *response.ProductScan
 	list    []response.StaffProduct
+	created *response.StaffProduct
 	err     error
 
 	called     bool
 	gotStoreID int64
 	gotBarcode string
+	gotCreate  request.CreateProductRequest
 }
 
 func (f *fakeProductService) Scan(_ context.Context, storeID int64, barcode string) (*response.ProductScan, error) {
@@ -40,8 +43,11 @@ func (f *fakeProductService) ListByStore(_ context.Context, storeID int64) ([]re
 	return f.list, f.err
 }
 
-func (f *fakeProductService) Create(context.Context, int64, request.CreateProductRequest) (*response.StaffProduct, error) {
-	return nil, nil
+func (f *fakeProductService) Create(_ context.Context, storeID int64, req request.CreateProductRequest) (*response.StaffProduct, error) {
+	f.called = true
+	f.gotStoreID = storeID
+	f.gotCreate = req
+	return f.created, f.err
 }
 
 func serveScan(svc services.ProductService, query string) *httptest.ResponseRecorder {
@@ -206,5 +212,116 @@ func TestListForStaff_UsesStoreFromMiddleware(t *testing.T) {
 
 	if svc.gotStoreID != 2 {
 		t.Errorf("service got store_id=%d, want 2（ミドルウェアの店舗）", svc.gotStoreID)
+	}
+}
+
+// serveStaffCreate は、DevAuth で店舗 storeID のスタッフが呼んだことにして POST /staff/products に body を送る
+func serveStaffCreate(svc services.ProductService, storeID int64, body string) *httptest.ResponseRecorder {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.POST("/staff/products", middleware.DevAuth(testUserID, storeID), NewProductController(svc).CreateForStaff)
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/staff/products", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+	return w
+}
+
+func TestCreateForStaff(t *testing.T) {
+	tests := []struct {
+		name     string
+		body     string
+		svc      *fakeProductService
+		wantCode int
+		wantBody string
+	}{
+		{
+			name:     "登録できたら201で、作った商品を返す",
+			body:     `{"barcode":"4900000000115","name":"水 500ml","price":100,"quantity":12}`,
+			svc:      &fakeProductService{created: &response.StaffProduct{ID: 11, Barcode: "4900000000115", Name: "水 500ml", Price: 100, Quantity: 12}},
+			wantCode: http.StatusCreated,
+			wantBody: `{"id":11,"barcode":"4900000000115","name":"水 500ml","price":100,"quantity":12}`,
+		},
+		{
+			name:     "0円・在庫0も登録できる",
+			body:     `{"barcode":"4900000000122","name":"試供品","price":0,"quantity":0}`,
+			svc:      &fakeProductService{created: &response.StaffProduct{ID: 12, Barcode: "4900000000122", Name: "試供品", Price: 0, Quantity: 0}},
+			wantCode: http.StatusCreated,
+			wantBody: `{"id":12,"barcode":"4900000000122","name":"試供品","price":0,"quantity":0}`,
+		},
+		{
+			name:     "同じバーコードがあれば409",
+			body:     `{"barcode":"4900000000016","name":"お茶 500ml","price":150,"quantity":12}`,
+			svc:      &fakeProductService{err: services.ErrProductAlreadyExists},
+			wantCode: http.StatusConflict,
+			wantBody: `{"error":"product already exists"}`,
+		},
+		{
+			name:     "ほかのエラーは500で、中身を見せない",
+			body:     `{"barcode":"4900000000115","name":"水 500ml","price":100,"quantity":12}`,
+			svc:      &fakeProductService{err: errors.New("connection refused")},
+			wantCode: http.StatusInternalServerError,
+			wantBody: `{"error":"internal server error"}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := serveStaffCreate(tt.svc, 1, tt.body)
+			if w.Code != tt.wantCode {
+				t.Errorf("status = %d, want %d", w.Code, tt.wantCode)
+			}
+			if w.Body.String() != tt.wantBody {
+				t.Errorf("body = %s, want %s", w.Body.String(), tt.wantBody)
+			}
+		})
+	}
+}
+
+// 店舗はミドルウェアが入れた store_id を使い、body に store_id を入れても無視すること。
+// body の値はそのまま service に渡ること
+func TestCreateForStaff_PassesToService(t *testing.T) {
+	svc := &fakeProductService{created: &response.StaffProduct{}}
+	serveStaffCreate(svc, 2, `{"store_id":3,"barcode":"4900000000115","name":"水 500ml","price":100,"quantity":12}`)
+
+	if svc.gotStoreID != 2 {
+		t.Errorf("service got store_id=%d, want 2（ミドルウェアの店舗）", svc.gotStoreID)
+	}
+	got := svc.gotCreate
+	if got.Barcode != "4900000000115" || got.Name != "水 500ml" ||
+		got.Price == nil || *got.Price != 100 || got.Quantity == nil || *got.Quantity != 12 {
+		t.Errorf("service got %+v, want barcode=4900000000115 name=水 500ml price=100 quantity=12", got)
+	}
+}
+
+// 入力がおかしいときは400で、service を呼ばないこと
+func TestCreateForStaff_BadRequest(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		body string
+	}{
+		{"barcode がない", `{"name":"水 500ml","price":100,"quantity":12}`},
+		{"barcode が空", `{"barcode":"","name":"水 500ml","price":100,"quantity":12}`},
+		{"name がない", `{"barcode":"4900000000115","price":100,"quantity":12}`},
+		{"price がない", `{"barcode":"4900000000115","name":"水 500ml","quantity":12}`},
+		{"quantity がない", `{"barcode":"4900000000115","name":"水 500ml","price":100}`},
+		{"price がマイナス", `{"barcode":"4900000000115","name":"水 500ml","price":-1,"quantity":12}`},
+		{"quantity がマイナス", `{"barcode":"4900000000115","name":"水 500ml","price":100,"quantity":-1}`},
+		{"price が数字でない", `{"barcode":"4900000000115","name":"水 500ml","price":"100","quantity":12}`},
+		{"JSON でない", `barcode=4900000000115`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := &fakeProductService{}
+			w := serveStaffCreate(svc, 1, tt.body)
+			if w.Code != http.StatusBadRequest {
+				t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+			}
+			if want := `{"error":"barcode and name are required, price and quantity must be 0 or more"}`; w.Body.String() != want {
+				t.Errorf("body = %s, want %s", w.Body.String(), want)
+			}
+			if svc.called {
+				t.Error("400 なのに service が呼ばれている")
+			}
+		})
 	}
 }

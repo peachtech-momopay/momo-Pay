@@ -55,3 +55,26 @@ func (ctrl *ProductController) ListForStaff(c *gin.Context) {
 
 	c.JSON(http.StatusOK, products)
 }
+
+// CreateForStaff は POST /staff/products。スタッフの店舗に商品を登録し、201 で作った商品を返す（docs/api.md）。
+// 店舗は body からは取らず、ミドルウェアが入れた store_id を使う（ほかの店に商品を作れないようにするため）
+func (ctrl *ProductController) CreateForStaff(c *gin.Context) {
+	var req request.CreateProductRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "barcode and name are required, price and quantity must be 0 or more"})
+		return
+	}
+
+	product, err := ctrl.service.Create(c.Request.Context(), middleware.StoreID(c), req)
+	if errors.Is(err, services.ErrProductAlreadyExists) {
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		return
+	}
+	if err != nil {
+		log.Printf("POST /staff/products: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+		return
+	}
+
+	c.JSON(http.StatusCreated, product)
+}

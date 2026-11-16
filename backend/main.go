@@ -57,6 +57,7 @@ func main() {
 			staff := authed.Group("/staff")
 			{
 				staff.GET("/products", productCtrl.ListForStaff)
+				staff.POST("/products", productCtrl.CreateForStaff)
 			}
 		}
 	}
