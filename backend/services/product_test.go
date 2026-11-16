@@ -19,6 +19,14 @@ func (f *fakeProductRepo) FindByStoreAndBarcode(context.Context, int64, string) 
 	return f.product, f.err
 }
 
+func (f *fakeProductRepo) ListByStore(context.Context, int64) ([]models.Product, error) {
+	return nil, nil
+}
+
+func (f *fakeProductRepo) Create(context.Context, *models.Product) (*models.Product, error) {
+	return nil, nil
+}
+
 func TestScan_InStock(t *testing.T) {
 	tests := []struct {
 		name     string
