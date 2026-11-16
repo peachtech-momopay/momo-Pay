@@ -13,7 +13,7 @@ import (
 )
 
 // fakeProductRepo は DB の代わり。決めた値を返し、受け取った引数を覚える。
-// FindByStoreAndBarcode と Create は product を、ListByStore は products を返す
+// FindByStoreAndBarcode と Create は product を、ListByStore と ListByStoreAndIDs は products を返す
 type fakeProductRepo struct {
 	product  *models.Product
 	products []models.Product
@@ -28,6 +28,11 @@ func (f *fakeProductRepo) FindByStoreAndBarcode(context.Context, int64, string) 
 }
 
 func (f *fakeProductRepo) ListByStore(_ context.Context, storeID int64) ([]models.Product, error) {
+	f.gotStoreID = storeID
+	return f.products, f.err
+}
+
+func (f *fakeProductRepo) ListByStoreAndIDs(_ context.Context, storeID int64, _ []int64) ([]models.Product, error) {
 	f.gotStoreID = storeID
 	return f.products, f.err
 }
