@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"backend/dto/request"
 	"backend/dto/response"
 	"backend/services"
 
@@ -28,6 +29,14 @@ func (f *fakeProductService) Scan(_ context.Context, storeID int64, barcode stri
 	f.gotStoreID = storeID
 	f.gotBarcode = barcode
 	return f.product, f.err
+}
+
+func (f *fakeProductService) ListByStore(context.Context, int64) ([]response.StaffProduct, error) {
+	return nil, nil
+}
+
+func (f *fakeProductService) Create(context.Context, int64, request.CreateProductRequest) (*response.StaffProduct, error) {
+	return nil, nil
 }
 
 func serveScan(svc services.ProductService, query string) *httptest.ResponseRecorder {

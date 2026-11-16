@@ -3,29 +3,41 @@ package services
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
+	"backend/dto/request"
+	"backend/dto/response"
 	"backend/models"
 	"backend/repositories"
 )
 
-// fakeProductRepo は DB の代わり。FindByStoreAndBarcode で決めた値を返す
+// fakeProductRepo は DB の代わり。決めた値を返し、受け取った引数を覚える。
+// FindByStoreAndBarcode と Create は product を、ListByStore は products を返す
 type fakeProductRepo struct {
-	product *models.Product
-	err     error
+	product  *models.Product
+	products []models.Product
+	err      error
+
+	gotStoreID int64
+	gotCreate  *models.Product
 }
 
 func (f *fakeProductRepo) FindByStoreAndBarcode(context.Context, int64, string) (*models.Product, error) {
 	return f.product, f.err
 }
 
-func (f *fakeProductRepo) ListByStore(context.Context, int64) ([]models.Product, error) {
-	return nil, nil
+func (f *fakeProductRepo) ListByStore(_ context.Context, storeID int64) ([]models.Product, error) {
+	f.gotStoreID = storeID
+	return f.products, f.err
 }
 
-func (f *fakeProductRepo) Create(context.Context, *models.Product) (*models.Product, error) {
-	return nil, nil
+func (f *fakeProductRepo) Create(_ context.Context, p *models.Product) (*models.Product, error) {
+	f.gotCreate = p
+	return f.product, f.err
 }
+
+func intPtr(n int) *int { return &n }
 
 func TestScan_InStock(t *testing.T) {
 	tests := []struct {
@@ -72,5 +84,100 @@ func TestScan_OtherError(t *testing.T) {
 	}
 	if errors.Is(err, ErrProductNotFound) {
 		t.Error("ほかのエラーが ErrProductNotFound になっている")
+	}
+}
+
+// 一覧は、repository の商品を StaffProduct に詰め替えて、同じ順で返すこと
+func TestListByStore(t *testing.T) {
+	repo := &fakeProductRepo{products: []models.Product{
+		{ID: 1, StoreID: 2, Barcode: "4900000000016", Name: "お茶 500ml", Price: 150, Quantity: 12},
+		{ID: 5, StoreID: 2, Barcode: "4900000000054", Name: "グミ", Price: 120, Quantity: 0},
+	}}
+	got, err := NewProductService(repo).ListByStore(context.Background(), 2)
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if repo.gotStoreID != 2 {
+		t.Errorf("repository got store_id=%d, want 2", repo.gotStoreID)
+	}
+	want := []response.StaffProduct{
+		{ID: 1, Barcode: "4900000000016", Name: "お茶 500ml", Price: 150, Quantity: 12},
+		{ID: 5, Barcode: "4900000000054", Name: "グミ", Price: 120, Quantity: 0},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got = %+v, want %+v", got, want)
+	}
+}
+
+// 商品が1件も無いときは、nil ではなく空のスライスを返すこと（JSON で [] になる）
+func TestListByStore_Empty(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		products []models.Product
+	}{
+		{"repository が nil を返したとき", nil},
+		{"repository が空のスライスを返したとき", []models.Product{}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := NewProductService(&fakeProductRepo{products: tt.products}).ListByStore(context.Background(), 1)
+			if err != nil {
+				t.Fatalf("err = %v, want nil", err)
+			}
+			if got == nil || len(got) != 0 {
+				t.Errorf("got = %#v, want 空のスライス", got)
+			}
+		})
+	}
+}
+
+// DB のエラーは、そのまま返すこと（controller で 500 になる）
+func TestListByStore_Error(t *testing.T) {
+	dbErr := errors.New("connection refused")
+	_, err := NewProductService(&fakeProductRepo{err: dbErr}).ListByStore(context.Background(), 1)
+	if !errors.Is(err, dbErr) {
+		t.Errorf("err = %v, want %v", err, dbErr)
+	}
+}
+
+// 登録は、引数の店舗とリクエストの値で repository を呼び、作った商品を返すこと
+func TestCreate(t *testing.T) {
+	repo := &fakeProductRepo{product: &models.Product{ID: 11, StoreID: 2, Barcode: "4900000000115", Name: "水 500ml", Price: 0, Quantity: 0}}
+	req := request.CreateProductRequest{Barcode: "4900000000115", Name: "水 500ml", Price: intPtr(0), Quantity: intPtr(0)}
+
+	got, err := NewProductService(repo).Create(context.Background(), 2, req)
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	wantCreate := &models.Product{StoreID: 2, Barcode: "4900000000115", Name: "水 500ml", Price: 0, Quantity: 0}
+	if !reflect.DeepEqual(repo.gotCreate, wantCreate) {
+		t.Errorf("repository got %+v, want %+v", repo.gotCreate, wantCreate)
+	}
+	want := &response.StaffProduct{ID: 11, Barcode: "4900000000115", Name: "水 500ml", Price: 0, Quantity: 0}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got = %+v, want %+v", got, want)
+	}
+}
+
+// 同じ店舗に同じバーコードがあるときは ErrProductAlreadyExists に変わること
+func TestCreate_Duplicate(t *testing.T) {
+	repo := &fakeProductRepo{err: repositories.ErrDuplicate}
+	req := request.CreateProductRequest{Barcode: "4900000000016", Name: "お茶 500ml", Price: intPtr(150), Quantity: intPtr(12)}
+	_, err := NewProductService(repo).Create(context.Background(), 1, req)
+	if !errors.Is(err, ErrProductAlreadyExists) {
+		t.Errorf("err = %v, want ErrProductAlreadyExists", err)
+	}
+}
+
+// DB のほかのエラーは、そのまま返すこと（controller で 500 になる）
+func TestCreate_OtherError(t *testing.T) {
+	dbErr := errors.New("connection refused")
+	repo := &fakeProductRepo{err: dbErr}
+	req := request.CreateProductRequest{Barcode: "4900000000016", Name: "お茶 500ml", Price: intPtr(150), Quantity: intPtr(12)}
+	_, err := NewProductService(repo).Create(context.Background(), 1, req)
+	if !errors.Is(err, dbErr) {
+		t.Errorf("err = %v, want %v", err, dbErr)
+	}
+	if errors.Is(err, ErrProductAlreadyExists) {
+		t.Error("ほかのエラーが ErrProductAlreadyExists になっている")
 	}
 }
