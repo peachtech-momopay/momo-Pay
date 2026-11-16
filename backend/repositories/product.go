@@ -7,14 +7,23 @@ import (
 	"backend/models"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // ErrNotFound は、探した行が無かったことを表す。pgx.ErrNoRows を外の層に漏らさないために使う
 var ErrNotFound = errors.New("not found")
 
+// ErrDuplicate は、一意制約にぶつかって追加できなかったことを表す。pgconn.PgError を外の層に漏らさないために使う
+var ErrDuplicate = errors.New("duplicate")
+
+// uniqueViolation は Postgres の一意制約違反のエラーコード
+const uniqueViolation = "23505"
+
 type ProductRepository interface {
 	FindByStoreAndBarcode(ctx context.Context, storeID int64, barcode string) (*models.Product, error)
+	ListByStore(ctx context.Context, storeID int64) ([]models.Product, error)
+	Create(ctx context.Context, p *models.Product) (*models.Product, error)
 }
 
 type productRepository struct {
@@ -42,4 +51,54 @@ func (r *productRepository) FindByStoreAndBarcode(ctx context.Context, storeID i
 		return nil, err
 	}
 	return &p, nil
+}
+
+// ListByStore は、店舗の商品を id の順に返す。
+// 一覧に要る列（id・barcode・name・price・quantity）だけを読む。1件も無ければ空のスライス
+func (r *productRepository) ListByStore(ctx context.Context, storeID int64) ([]models.Product, error) {
+	rows, err := r.db.Query(ctx,
+		`SELECT id, barcode, name, price, quantity
+		 FROM public.products
+		 WHERE store_id = $1
+		 ORDER BY id`,
+		storeID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	products := []models.Product{}
+	for rows.Next() {
+		p := models.Product{StoreID: storeID}
+		if err := rows.Scan(&p.ID, &p.Barcode, &p.Name, &p.Price, &p.Quantity); err != nil {
+			return nil, err
+		}
+		products = append(products, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return products, nil
+}
+
+// Create は、商品を1件追加して、追加した行を返す。
+// 同じ店舗に同じバーコードがあれば（unique (store_id, barcode)）ErrDuplicate。
+// 先に SELECT で確かめず DB の一意制約に任せるのは、2人が同時に登録してもすり抜けないようにするため
+func (r *productRepository) Create(ctx context.Context, p *models.Product) (*models.Product, error) {
+	created := models.Product{StoreID: p.StoreID}
+	err := r.db.QueryRow(ctx,
+		`INSERT INTO public.products (store_id, barcode, name, price, quantity)
+		 VALUES ($1, $2, $3, $4, $5)
+		 RETURNING id, barcode, name, price, quantity`,
+		p.StoreID, p.Barcode, p.Name, p.Price, p.Quantity,
+	).Scan(&created.ID, &created.Barcode, &created.Name, &created.Price, &created.Quantity)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
+		return nil, ErrDuplicate
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &created, nil
 }

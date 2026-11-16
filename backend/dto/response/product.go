@@ -8,3 +8,13 @@ type ProductScan struct {
 	Price   int    `json:"price"`
 	InStock bool   `json:"in_stock"`
 }
+
+// StaffProduct は GET /staff/products の1件と、POST /staff/products で返す形（docs/api.md）。
+// スタッフ向けなので、在庫数そのものを Quantity で返す
+type StaffProduct struct {
+	ID       int64  `json:"id"`
+	Barcode  string `json:"barcode"`
+	Name     string `json:"name"`
+	Price    int    `json:"price"`
+	Quantity int    `json:"quantity"`
+}
