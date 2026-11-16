@@ -32,9 +32,23 @@ func (f *fakeProductRepo) ListByStore(_ context.Context, storeID int64) ([]model
 	return f.products, f.err
 }
 
-func (f *fakeProductRepo) ListByStoreAndIDs(_ context.Context, storeID int64, _ []int64) ([]models.Product, error) {
+// ListByStoreAndIDs は本物の DB と同じく、products のうち ids に入っているものだけを返す
+func (f *fakeProductRepo) ListByStoreAndIDs(_ context.Context, storeID int64, ids []int64) ([]models.Product, error) {
 	f.gotStoreID = storeID
-	return f.products, f.err
+	if f.err != nil {
+		return nil, f.err
+	}
+	want := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		want[id] = true
+	}
+	found := []models.Product{}
+	for _, p := range f.products {
+		if want[p.ID] {
+			found = append(found, p)
+		}
+	}
+	return found, nil
 }
 
 func (f *fakeProductRepo) Create(_ context.Context, p *models.Product) (*models.Product, error) {
