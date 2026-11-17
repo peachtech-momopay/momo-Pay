@@ -14,6 +14,7 @@ import (
 type PaymentRepository interface {
 	CreateOrder(ctx context.Context, order *models.Order, items []models.OrderItem) (string, error)
 	SetPaymentIntentID(ctx context.Context, orderID, paymentIntentID string) error
+	FindOrderByIDAndUser(ctx context.Context, orderID, userID string) (*models.Order, error)
 	InTx(ctx context.Context, fn func(tx PaymentTx) error) error
 }
 
@@ -97,6 +98,27 @@ func (r *paymentRepository) SetPaymentIntentID(ctx context.Context, orderID, pay
 		return ErrNotFound
 	}
 	return nil
+}
+
+// FindOrderByIDAndUser は、userID の人の注文 orderID を1件返す（完了画面が支払いの結果を待つため）。
+// 状態を返すのに要る列（id・status・total_amount）だけを読む。
+// 注文が無いときも、ほかの人の注文のときも、同じく ErrNotFound（どちらなのかを外に出さない）。
+// orderID は UUID の形のものを渡すこと（形がおかしいと Postgres がエラーを返す。形の確認は controller でする）
+func (r *paymentRepository) FindOrderByIDAndUser(ctx context.Context, orderID, userID string) (*models.Order, error) {
+	o := models.Order{UserID: userID}
+	err := r.db.QueryRow(ctx,
+		`SELECT id, status, total_amount
+		 FROM public.orders
+		 WHERE id = $1 AND user_id = $2`,
+		orderID, userID,
+	).Scan(&o.ID, &o.Status, &o.TotalAmount)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &o, nil
 }
 
 // InTx は fn を1つのトランザクションで実行する。fn が nil を返せば COMMIT し、エラーを返せば取り消す。

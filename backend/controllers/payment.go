@@ -52,6 +52,29 @@ func (ctrl *PaymentController) Checkout(c *gin.Context) {
 	}
 }
 
+// GetOrder は GET /orders/{id}。呼んだ人の注文の状態と合計を返す（docs/api.md）。
+// 完了画面が、Webhook で paid（または refunded）になるのを数秒おきに呼んで待つ。
+// 存在しない注文・ほかの人の注文・id が UUID の形でないときは、どれも同じ 404 にする（注文があることを教えない）
+func (ctrl *PaymentController) GetOrder(c *gin.Context) {
+	var uri request.OrderURI
+	if err := c.ShouldBindUri(&uri); err != nil {
+		// 400 にはしない。形がおかしい id の注文は、どのみち存在しない
+		c.JSON(http.StatusNotFound, gin.H{"error": services.ErrOrderNotFound.Error()})
+		return
+	}
+
+	res, err := ctrl.service.GetOrder(c.Request.Context(), middleware.UserID(c), uri.ID)
+	switch {
+	case err == nil:
+		c.JSON(http.StatusOK, res)
+	case errors.Is(err, services.ErrOrderNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+	default:
+		log.Printf("GET /orders/%s: %v", uri.ID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+	}
+}
+
 // maxWebhookBodyBytes は、Webhook で読むボディの上限。Stripe の通知は数KBなので十分に大きい。
 // ログイン不要のルートなので、巨大なボディでメモリを使い切られないように上限を付ける
 const maxWebhookBodyBytes = 64 << 10

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"backend/dto/request"
+	"backend/dto/response"
 	"backend/models"
 	"backend/repositories"
 
@@ -31,6 +32,11 @@ type fakePaymentRepo struct {
 
 	tx        *fakePaymentTx // InTx で fn に渡す。Checkout のテストでは nil（InTx は使わない）
 	inTxCalls int
+
+	order        *models.Order // FindOrderByIDAndUser で返す
+	findErr      error
+	gotFindOrder string
+	gotFindUser  string
 }
 
 func (f *fakePaymentRepo) CreateOrder(_ context.Context, order *models.Order, items []models.OrderItem) (string, error) {
@@ -45,6 +51,12 @@ func (f *fakePaymentRepo) SetPaymentIntentID(_ context.Context, orderID, payment
 	f.gotSetID = orderID
 	f.gotPIID = paymentIntentID
 	return f.setErr
+}
+
+func (f *fakePaymentRepo) FindOrderByIDAndUser(_ context.Context, orderID, userID string) (*models.Order, error) {
+	f.gotFindOrder = orderID
+	f.gotFindUser = userID
+	return f.order, f.findErr
 }
 
 // InTx は fn に tx を渡すだけ。エラーのときの取り消しはしない（テストではエラーが返ることだけを見る）
@@ -257,6 +269,52 @@ func TestCheckout_DBErrors(t *testing.T) {
 			t.Errorf("err = %v, want %v", err, dbErr)
 		}
 	})
+}
+
+// ---- GET /orders/{id} ----
+
+const testOrderID = "3f2a0000-0000-0000-0000-000000000001"
+
+// 本人の注文なら、status と合計を返すこと。repository には URL の id と呼んだ人を渡す
+func TestGetOrder_Success(t *testing.T) {
+	for _, status := range []string{models.OrderStatusPending, models.OrderStatusPaid, models.OrderStatusRefunded} {
+		t.Run(status, func(t *testing.T) {
+			repo := &fakePaymentRepo{order: &models.Order{ID: testOrderID, UserID: testUserID, Status: status, TotalAmount: 500}}
+			got, err := NewPaymentService(&fakeProductRepo{}, repo, &fakeGateway{}, testWebhookSecret).GetOrder(context.Background(), testUserID, testOrderID)
+			if err != nil {
+				t.Fatalf("err = %v, want nil", err)
+			}
+			want := &response.Order{OrderID: testOrderID, Status: status, TotalAmount: 500}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("got = %+v, want %+v", got, want)
+			}
+			if repo.gotFindOrder != testOrderID || repo.gotFindUser != testUserID {
+				t.Errorf("FindOrderByIDAndUser(%q, %q), want (%q, %q)", repo.gotFindOrder, repo.gotFindUser, testOrderID, testUserID)
+			}
+		})
+	}
+}
+
+// 存在しない注文・ほかの人の注文（どちらも repository では ErrNotFound）は ErrOrderNotFound にすること
+func TestGetOrder_NotFound(t *testing.T) {
+	repo := &fakePaymentRepo{findErr: repositories.ErrNotFound}
+	got, err := NewPaymentService(&fakeProductRepo{}, repo, &fakeGateway{}, testWebhookSecret).GetOrder(context.Background(), testUserID, testOrderID)
+	if !errors.Is(err, ErrOrderNotFound) {
+		t.Errorf("err = %v, want %v", err, ErrOrderNotFound)
+	}
+	if got != nil {
+		t.Errorf("got = %+v, want nil", got)
+	}
+}
+
+// DB のエラーは、ErrOrderNotFound にせずそのまま返すこと（controller で 500 になる）
+func TestGetOrder_DBError(t *testing.T) {
+	dbErr := errors.New("connection refused")
+	repo := &fakePaymentRepo{findErr: dbErr}
+	_, err := NewPaymentService(&fakeProductRepo{}, repo, &fakeGateway{}, testWebhookSecret).GetOrder(context.Background(), testUserID, testOrderID)
+	if !errors.Is(err, dbErr) {
+		t.Errorf("err = %v, want %v", err, dbErr)
+	}
 }
 
 // ---- Webhook ----
