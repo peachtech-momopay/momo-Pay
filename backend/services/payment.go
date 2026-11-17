@@ -29,6 +29,9 @@ var ErrBelowMinimumAmount = errors.New("total amount must be at least 50 yen")
 // ErrPaymentProvider は、Stripe に PaymentIntent を作ってもらえなかったこと。controller はこれを 502 にする
 var ErrPaymentProvider = errors.New("payment provider error")
 
+// ErrOrderNotFound は、呼んだ人の注文の中にその id が無いこと（存在しない注文・ほかの人の注文）。controller はこれを 404 にする
+var ErrOrderNotFound = errors.New("order not found")
+
 // ErrInvalidSignature は、Webhook の署名を確かめられなかったこと（偽物・壊れた通知）。controller はこれを 400 にする
 var ErrInvalidSignature = errors.New("invalid signature")
 
@@ -41,6 +44,7 @@ func (e *OutOfStockError) Error() string { return "out of stock" }
 
 type PaymentService interface {
 	Checkout(ctx context.Context, userID string, req request.CheckoutRequest) (*response.Checkout, error)
+	GetOrder(ctx context.Context, userID, orderID string) (*response.Order, error)
 	HandleStripeWebhook(ctx context.Context, payload []byte, signature string) error
 }
 
@@ -131,6 +135,25 @@ func (s *paymentService) Checkout(ctx context.Context, userID string, req reques
 		OrderID:      orderID,
 		ClientSecret: pi.ClientSecret,
 		TotalAmount:  total,
+	}, nil
+}
+
+// GetOrder は、userID の人の注文 orderID の状態と合計を返す。完了画面が Webhook の処理を待つのに使う。
+// orderID は controller で UUID の形だと確かめたものを受け取る。
+//
+// エラー：存在しない注文・ほかの人の注文 → ErrOrderNotFound（どちらも同じにして、注文があることを教えない）
+func (s *paymentService) GetOrder(ctx context.Context, userID, orderID string) (*response.Order, error) {
+	order, err := s.paymentRepo.FindOrderByIDAndUser(ctx, orderID, userID)
+	if errors.Is(err, repositories.ErrNotFound) {
+		return nil, ErrOrderNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &response.Order{
+		OrderID:     order.ID,
+		Status:      order.Status,
+		TotalAmount: order.TotalAmount,
 	}, nil
 }
 

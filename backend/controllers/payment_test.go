@@ -40,6 +40,11 @@ func (f *fakePaymentService) Checkout(_ context.Context, userID string, req requ
 	return f.res, f.err
 }
 
+// GetOrder は controller のテストを足す次のコミットまで使わない
+func (f *fakePaymentService) GetOrder(context.Context, string, string) (*response.Order, error) {
+	return nil, errors.New("GetOrder is not faked")
+}
+
 func (f *fakePaymentService) HandleStripeWebhook(_ context.Context, payload []byte, signature string) error {
 	f.webhookCalled = true
 	f.gotPayload = payload
