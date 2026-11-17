@@ -26,6 +26,11 @@ type fakePaymentService struct {
 	called    bool
 	gotUserID string
 	gotReq    request.CheckoutRequest
+
+	webhookErr    error
+	webhookCalled bool
+	gotPayload    []byte
+	gotSignature  string
 }
 
 func (f *fakePaymentService) Checkout(_ context.Context, userID string, req request.CheckoutRequest) (*response.Checkout, error) {
@@ -33,6 +38,13 @@ func (f *fakePaymentService) Checkout(_ context.Context, userID string, req requ
 	f.gotUserID = userID
 	f.gotReq = req
 	return f.res, f.err
+}
+
+func (f *fakePaymentService) HandleStripeWebhook(_ context.Context, payload []byte, signature string) error {
+	f.webhookCalled = true
+	f.gotPayload = payload
+	f.gotSignature = signature
+	return f.webhookErr
 }
 
 // serveCheckout は、DevAuth で開発用ユーザーが呼んだことにして POST /checkout に body を送る
@@ -110,6 +122,88 @@ func TestCheckout(t *testing.T) {
 				t.Errorf("body = %s, want %s", w.Body.String(), tt.wantBody)
 			}
 		})
+	}
+}
+
+// serveWebhook は、認証なしで POST /webhooks/stripe に body と Stripe-Signature を送る
+func serveWebhook(svc services.PaymentService, body, signature string) *httptest.ResponseRecorder {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.POST("/webhooks/stripe", NewPaymentController(svc).StripeWebhook)
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/webhooks/stripe", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	if signature != "" {
+		req.Header.Set("Stripe-Signature", signature)
+	}
+	r.ServeHTTP(w, req)
+	return w
+}
+
+func TestStripeWebhook(t *testing.T) {
+	tests := []struct {
+		name     string
+		err      error
+		wantCode int
+		wantBody string
+	}{
+		{
+			name:     "処理できたら（在庫不足・知らない注文・2回目も）200",
+			err:      nil,
+			wantCode: http.StatusOK,
+			wantBody: ``,
+		},
+		{
+			name:     "署名が違えば 400 で、理由は見せない",
+			err:      fmt.Errorf("%w: %v", services.ErrInvalidSignature, errors.New("no signatures found matching the expected signature")),
+			wantCode: http.StatusBadRequest,
+			wantBody: `{"error":"invalid signature"}`,
+		},
+		{
+			name:     "DB のエラーは 500（Stripe が送り直す）で、中身は見せない",
+			err:      errors.New("connection refused"),
+			wantCode: http.StatusInternalServerError,
+			wantBody: `{"error":"internal server error"}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := serveWebhook(&fakePaymentService{webhookErr: tt.err}, `{"id":"evt_1"}`, "t=1,v1=abc")
+			if w.Code != tt.wantCode {
+				t.Errorf("code = %d, want %d", w.Code, tt.wantCode)
+			}
+			if w.Body.String() != tt.wantBody {
+				t.Errorf("body = %s, want %s", w.Body.String(), tt.wantBody)
+			}
+		})
+	}
+}
+
+// 署名の確認に使うので、ボディは1バイトも変えずに、ヘッダーと一緒に service に渡す
+func TestStripeWebhook_PassesRawBodyAndSignature(t *testing.T) {
+	body := "{\n  \"id\": \"evt_1\",  \"type\": \"payment_intent.succeeded\"\n}" // 改行や空白もそのまま
+	svc := &fakePaymentService{}
+	serveWebhook(svc, body, "t=1,v1=abc")
+
+	if string(svc.gotPayload) != body {
+		t.Errorf("payload = %q, want %q", svc.gotPayload, body)
+	}
+	if svc.gotSignature != "t=1,v1=abc" {
+		t.Errorf("signature = %q, want t=1,v1=abc", svc.gotSignature)
+	}
+}
+
+// 上限を超える大きなボディは読まずに 400。service は呼ばない
+func TestStripeWebhook_BodyTooLarge(t *testing.T) {
+	svc := &fakePaymentService{}
+	w := serveWebhook(svc, strings.Repeat("a", maxWebhookBodyBytes+1), "t=1,v1=abc")
+
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("code = %d, want %d", w.Code, http.StatusBadRequest)
+	}
+	if svc.webhookCalled {
+		t.Error("大きすぎるボディなのに service を呼んだ")
 	}
 }
 

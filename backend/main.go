@@ -33,6 +33,12 @@ func main() {
 		log.Fatal("STRIPE_SECRET_KEY が未設定です（Stripe ダッシュボードのテスト環境の sk_test_…）")
 	}
 
+	// Webhook の署名を確かめるのに使う。無いとどの通知も受け取れず、注文が paid にならないので起動時に止める
+	stripeWebhookSecret := os.Getenv("STRIPE_WEBHOOK_SECRET")
+	if stripeWebhookSecret == "" {
+		log.Fatal("STRIPE_WEBHOOK_SECRET が未設定です（stripe listen が表示する whsec_…）")
+	}
+
 	db, err := config.NewDB(context.Background())
 	if err != nil {
 		log.Fatal(err)
@@ -46,7 +52,7 @@ func main() {
 	productCtrl := controllers.NewProductController(productService)
 
 	paymentRepo := repositories.NewPaymentRepository(db)
-	paymentService := services.NewPaymentService(productRepo, paymentRepo, services.NewStripeGateway(stripeSecretKey))
+	paymentService := services.NewPaymentService(productRepo, paymentRepo, services.NewStripeGateway(stripeSecretKey), stripeWebhookSecret)
 	paymentCtrl := controllers.NewPaymentController(paymentService)
 
 	r.GET("/ping", func(c *gin.Context) {
@@ -56,6 +62,7 @@ func main() {
 	api := r.Group("/api/v1") // パスはすべて /api/v1 から始める（docs/api.md）
 	{
 		// /webhooks/stripe はログイン不要（Stripe の署名で確かめる）なので、authed の外のここに置く
+		api.POST("/webhooks/stripe", paymentCtrl.StripeWebhook)
 
 		// ログインが必要なルート。ハンドラは middleware.UserID(c)・middleware.StoreID(c) で呼んだ人を取る
 		authed := api.Group("")

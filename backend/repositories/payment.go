@@ -2,9 +2,11 @@ package repositories
 
 import (
 	"context"
+	"errors"
 
 	"backend/models"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -12,6 +14,23 @@ import (
 type PaymentRepository interface {
 	CreateOrder(ctx context.Context, order *models.Order, items []models.OrderItem) (string, error)
 	SetPaymentIntentID(ctx context.Context, orderID, paymentIntentID string) error
+	InTx(ctx context.Context, fn func(tx PaymentTx) error) error
+}
+
+// PaymentTx は、1つのトランザクションの中でする操作（Webhook で支払いを確定するため）。
+// 行のロックはトランザクションが終わるまで続く。何をするかの判断は services でする
+type PaymentTx interface {
+	LockOrderByPaymentIntentID(ctx context.Context, paymentIntentID string) (*models.Order, error)
+	LockOrderItemStocks(ctx context.Context, orderID string) ([]OrderItemStock, error)
+	DecrementStock(ctx context.Context, productID int64, quantity int) error
+	MarkPaid(ctx context.Context, orderID string) error
+}
+
+// OrderItemStock は、注文の明細1行と、その商品の今の在庫
+type OrderItemStock struct {
+	ProductID int64
+	Quantity  int // 注文した個数（order_items.quantity）
+	Stock     int // 今の在庫（products.quantity）
 }
 
 type paymentRepository struct {
@@ -70,6 +89,111 @@ func (r *paymentRepository) SetPaymentIntentID(ctx context.Context, orderID, pay
 		 SET stripe_payment_intent_id = $2
 		 WHERE id = $1`,
 		orderID, paymentIntentID,
+	)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// InTx は fn を1つのトランザクションで実行する。fn が nil を返せば COMMIT し、エラーを返せば取り消す。
+// 何も変えずに nil を返しても COMMIT になる（ロックが外れるだけ）
+func (r *paymentRepository) InTx(ctx context.Context, fn func(tx PaymentTx) error) error {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	// CreateOrder と同じ。Commit のあとに呼んでも何もしない
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if err := fn(&paymentTx{tx: tx}); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+type paymentTx struct {
+	tx pgx.Tx
+}
+
+// LockOrderByPaymentIntentID は、PaymentIntent の id（pi_…）の注文を FOR UPDATE でロックして、id と status を返す。
+// 同じ通知が同時に2回届いても、2通目はここでロックが外れるのを待つ。無ければ ErrNotFound
+func (t *paymentTx) LockOrderByPaymentIntentID(ctx context.Context, paymentIntentID string) (*models.Order, error) {
+	o := models.Order{StripePaymentIntentID: &paymentIntentID}
+	err := t.tx.QueryRow(ctx,
+		`SELECT id, status
+		 FROM public.orders
+		 WHERE stripe_payment_intent_id = $1
+		 FOR UPDATE`,
+		paymentIntentID,
+	).Scan(&o.ID, &o.Status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &o, nil
+}
+
+// LockOrderItemStocks は、注文の明細と、その商品の在庫を返す。商品の行は FOR UPDATE でロックする。
+// 商品は id の順にロックして、同時に来たほかの注文とのデッドロックを起こしにくくする
+func (t *paymentTx) LockOrderItemStocks(ctx context.Context, orderID string) ([]OrderItemStock, error) {
+	rows, err := t.tx.Query(ctx,
+		`SELECT oi.product_id, oi.quantity, p.quantity
+		 FROM public.order_items oi
+		 JOIN public.products p ON p.id = oi.product_id
+		 WHERE oi.order_id = $1
+		 ORDER BY p.id
+		 FOR UPDATE OF p`,
+		orderID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := []OrderItemStock{}
+	for rows.Next() {
+		var it OrderItemStock
+		if err := rows.Scan(&it.ProductID, &it.Quantity, &it.Stock); err != nil {
+			return nil, err
+		}
+		items = append(items, it)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+// DecrementStock は、商品の在庫を quantity だけ減らす。商品が無ければ ErrNotFound
+func (t *paymentTx) DecrementStock(ctx context.Context, productID int64, quantity int) error {
+	tag, err := t.tx.Exec(ctx,
+		`UPDATE public.products
+		 SET quantity = quantity - $2
+		 WHERE id = $1`,
+		productID, quantity,
+	)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// MarkPaid は、注文を paid にして、paid_at に今の時刻を入れる。注文が無ければ ErrNotFound
+func (t *paymentTx) MarkPaid(ctx context.Context, orderID string) error {
+	tag, err := t.tx.Exec(ctx,
+		`UPDATE public.orders
+		 SET status = $2, paid_at = now()
+		 WHERE id = $1`,
+		orderID, models.OrderStatusPaid,
 	)
 	if err != nil {
 		return err
