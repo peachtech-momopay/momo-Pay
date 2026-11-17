@@ -31,6 +31,9 @@ type fakePaymentRepo struct {
 
 	tx        *fakePaymentTx // InTx で fn に渡す。Checkout のテストでは nil（InTx は使わない）
 	inTxCalls int
+
+	order   *models.Order // FindOrderByIDAndUser で返す
+	findErr error
 }
 
 func (f *fakePaymentRepo) CreateOrder(_ context.Context, order *models.Order, items []models.OrderItem) (string, error) {
@@ -45,6 +48,10 @@ func (f *fakePaymentRepo) SetPaymentIntentID(_ context.Context, orderID, payment
 	f.gotSetID = orderID
 	f.gotPIID = paymentIntentID
 	return f.setErr
+}
+
+func (f *fakePaymentRepo) FindOrderByIDAndUser(_ context.Context, _, _ string) (*models.Order, error) {
+	return f.order, f.findErr
 }
 
 // InTx は fn に tx を渡すだけ。エラーのときの取り消しはしない（テストではエラーが返ることだけを見る）
