@@ -186,6 +186,8 @@ func (s *paymentService) confirmPayment(ctx context.Context, paymentIntentID str
 		}
 		for _, it := range items {
 			if it.Stock < it.Quantity {
+				// TODO(BE-9b #67)：ここで Stripe に返金を頼み（冪等キー refund-<注文ID>）、注文を refunded にする。
+				// 返金に失敗したらエラーを返して取り消し、Stripe に送り直してもらう（docs/flow.md の③-4）
 				log.Printf("webhook: 在庫不足のため注文 %s は pending のまま（product_id=%d 在庫%d < 注文%d）。返金は BE-9b",
 					order.ID, it.ProductID, it.Stock, it.Quantity)
 				return nil // 何も変えずに COMMIT する

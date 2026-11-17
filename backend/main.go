@@ -62,6 +62,7 @@ func main() {
 	api := r.Group("/api/v1") // パスはすべて /api/v1 から始める（docs/api.md）
 	{
 		// /webhooks/stripe はログイン不要（Stripe の署名で確かめる）なので、authed の外のここに置く
+		api.POST("/webhooks/stripe", paymentCtrl.StripeWebhook)
 
 		// ログインが必要なルート。ハンドラは middleware.UserID(c)・middleware.StoreID(c) で呼んだ人を取る
 		authed := api.Group("")

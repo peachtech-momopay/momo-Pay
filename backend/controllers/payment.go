@@ -51,3 +51,34 @@ func (ctrl *PaymentController) Checkout(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
 	}
 }
+
+// maxWebhookBodyBytes は、Webhook で読むボディの上限。Stripe の通知は数KBなので十分に大きい。
+// ログイン不要のルートなので、巨大なボディでメモリを使い切られないように上限を付ける
+const maxWebhookBodyBytes = 64 << 10
+
+// StripeWebhook は POST /webhooks/stripe。Stripe からの通知を受ける（docs/api.md）。
+// ログイン不要（認証ミドルウェアの外）。本物の通知かどうかは service が Stripe-Signature で確かめる。
+// 署名の確認には生のボディが要るので、ShouldBindJSON などで先に読まず、GetRawData で読んだまま渡す
+func (ctrl *PaymentController) StripeWebhook(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxWebhookBodyBytes)
+	payload, err := c.GetRawData()
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "cannot read body"})
+		return
+	}
+
+	err = ctrl.service.HandleStripeWebhook(c.Request.Context(), payload, c.GetHeader("Stripe-Signature"))
+	switch {
+	case err == nil:
+		// 在庫不足・知らない注文・2回目の通知も、ここに来る（送り直してもらっても結果は変わらない）
+		c.Status(http.StatusOK)
+	case errors.Is(err, services.ErrInvalidSignature):
+		// 鍵の設定ミスや API バージョンの違いでもここに来るので、理由はログに残す
+		log.Printf("POST /webhooks/stripe: %v", err)
+		c.JSON(http.StatusBadRequest, gin.H{"error": services.ErrInvalidSignature.Error()})
+	default:
+		// DB の失敗など。500 を返すと Stripe が送り直してくれる
+		log.Printf("POST /webhooks/stripe: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+	}
+}
