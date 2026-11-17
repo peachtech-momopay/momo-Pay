@@ -2,13 +2,18 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 
 	"backend/dto/request"
 	"backend/dto/response"
 	"backend/models"
 	"backend/repositories"
+
+	"github.com/stripe/stripe-go/v87"
+	"github.com/stripe/stripe-go/v87/webhook"
 )
 
 // minChargeAmount は Stripe で決済できる最低額（円）。orders.total_amount の CHECK (>= 50) と同じ
@@ -24,6 +29,9 @@ var ErrBelowMinimumAmount = errors.New("total amount must be at least 50 yen")
 // ErrPaymentProvider は、Stripe に PaymentIntent を作ってもらえなかったこと。controller はこれを 502 にする
 var ErrPaymentProvider = errors.New("payment provider error")
 
+// ErrInvalidSignature は、Webhook の署名を確かめられなかったこと（偽物・壊れた通知）。controller はこれを 400 にする
+var ErrInvalidSignature = errors.New("invalid signature")
+
 // OutOfStockError は、在庫が足りない商品があること。controller はこれを 409 にして、ProductID も返す
 type OutOfStockError struct {
 	ProductID int64
@@ -33,16 +41,18 @@ func (e *OutOfStockError) Error() string { return "out of stock" }
 
 type PaymentService interface {
 	Checkout(ctx context.Context, userID string, req request.CheckoutRequest) (*response.Checkout, error)
+	HandleStripeWebhook(ctx context.Context, payload []byte, signature string) error
 }
 
 type paymentService struct {
-	productRepo repositories.ProductRepository
-	paymentRepo repositories.PaymentRepository
-	gateway     PaymentGateway
+	productRepo   repositories.ProductRepository
+	paymentRepo   repositories.PaymentRepository
+	gateway       PaymentGateway
+	webhookSecret string // Webhook の署名を確かめる鍵（whsec_…）
 }
 
-func NewPaymentService(productRepo repositories.ProductRepository, paymentRepo repositories.PaymentRepository, gateway PaymentGateway) PaymentService {
-	return &paymentService{productRepo: productRepo, paymentRepo: paymentRepo, gateway: gateway}
+func NewPaymentService(productRepo repositories.ProductRepository, paymentRepo repositories.PaymentRepository, gateway PaymentGateway, webhookSecret string) PaymentService {
+	return &paymentService{productRepo: productRepo, paymentRepo: paymentRepo, gateway: gateway, webhookSecret: webhookSecret}
 }
 
 // Checkout は「購入へ進む」の処理。注文（pending）と明細を作り、Stripe に PaymentIntent を作ってもらう。
@@ -122,4 +132,72 @@ func (s *paymentService) Checkout(ctx context.Context, userID string, req reques
 		ClientSecret: pi.ClientSecret,
 		TotalAmount:  total,
 	}, nil
+}
+
+// HandleStripeWebhook は、Stripe からの通知（Webhook）を処理する。payload は生のリクエストボディ、
+// signature は Stripe-Signature ヘッダー。処理するのは payment_intent.succeeded だけで、
+// それ以外（payment_failed など）は何もせず nil を返す。
+//
+// エラー：署名が違う → ErrInvalidSignature。DB の失敗はそのまま返す（controller が 500 にして、Stripe が送り直す）。
+// 知らない注文・2回目の通知・在庫不足はエラーにしない（送り直してもらっても結果は変わらないため）
+func (s *paymentService) HandleStripeWebhook(ctx context.Context, payload []byte, signature string) error {
+	// 1. 署名を確かめる。偽物の通知で在庫を減らされないように、ほかの何よりも先にする
+	event, err := webhook.ConstructEvent(payload, signature, s.webhookSecret)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidSignature, err)
+	}
+
+	// 2. 支払い成功の通知だけを処理する
+	if event.Type != stripe.EventTypePaymentIntentSucceeded {
+		return nil
+	}
+	var pi stripe.PaymentIntent
+	if err := json.Unmarshal(event.Data.Raw, &pi); err != nil {
+		return fmt.Errorf("parse payment_intent: %w", err)
+	}
+
+	// 3. 在庫を減らして paid にする
+	return s.confirmPayment(ctx, pi.ID)
+}
+
+// confirmPayment は、PaymentIntent の注文の在庫を減らして paid にする。全部を1つのトランザクションでする。
+// 先に注文の行をロックするので、同じ通知が同時に2回届いても、2通目は paid を見て止まる（在庫は1回分しか減らない）。
+// 在庫が足りなければ何も変えず、pending のままにしてログを出す（返金は BE-9b（#67））
+func (s *paymentService) confirmPayment(ctx context.Context, paymentIntentID string) error {
+	return s.paymentRepo.InTx(ctx, func(tx repositories.PaymentTx) error {
+		// 1. 注文の行をロックする。pending でなければ、もう処理した通知なので何もしない
+		order, err := tx.LockOrderByPaymentIntentID(ctx, paymentIntentID)
+		if errors.Is(err, repositories.ErrNotFound) {
+			// stripe trigger で作った通知など。送り直してもらっても見つからないので nil
+			log.Printf("webhook: PaymentIntent %s の注文が無いので何もしない", paymentIntentID)
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if order.Status != models.OrderStatusPending {
+			return nil
+		}
+
+		// 2. 明細の商品の在庫をロックして読み、全部足りるかを確かめる
+		items, err := tx.LockOrderItemStocks(ctx, order.ID)
+		if err != nil {
+			return err
+		}
+		for _, it := range items {
+			if it.Stock < it.Quantity {
+				log.Printf("webhook: 在庫不足のため注文 %s は pending のまま（product_id=%d 在庫%d < 注文%d）。返金は BE-9b",
+					order.ID, it.ProductID, it.Stock, it.Quantity)
+				return nil // 何も変えずに COMMIT する
+			}
+		}
+
+		// 3. 在庫を減らして paid にする
+		for _, it := range items {
+			if err := tx.DecrementStock(ctx, it.ProductID, it.Quantity); err != nil {
+				return err
+			}
+		}
+		return tx.MarkPaid(ctx, order.ID)
+	})
 }

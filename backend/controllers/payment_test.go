@@ -35,6 +35,11 @@ func (f *fakePaymentService) Checkout(_ context.Context, userID string, req requ
 	return f.res, f.err
 }
 
+// HandleStripeWebhook は Checkout のテストでは使わない
+func (f *fakePaymentService) HandleStripeWebhook(context.Context, []byte, string) error {
+	return errors.New("HandleStripeWebhook is not faked")
+}
+
 // serveCheckout は、DevAuth で開発用ユーザーが呼んだことにして POST /checkout に body を送る
 func serveCheckout(svc services.PaymentService, body string) *httptest.ResponseRecorder {
 	gin.SetMode(gin.TestMode)
