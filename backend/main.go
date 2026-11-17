@@ -69,7 +69,8 @@ func main() {
 		authed.Use(middleware.DevAuth(devUserID, 1)) // BE-2 で本物の認証に差し替える
 		{
 			authed.GET("/products/scan", productCtrl.Scan)
-			authed.POST("/checkout", paymentCtrl.Checkout) // role では止めない（スタッフでも通す）
+			authed.POST("/checkout", paymentCtrl.Checkout)  // role では止めない（スタッフでも通す）
+			authed.GET("/orders/:id", paymentCtrl.GetOrder) // 本人の注文だけを返す（ほかの人の注文は 404）
 
 			// スタッフ用のルート。BE-2 で RequireStaff（スタッフ以外は 403）を付ける
 			staff := authed.Group("/staff")

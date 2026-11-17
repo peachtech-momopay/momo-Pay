@@ -9,6 +9,13 @@ type CheckoutRequest struct {
 	Items   []CheckoutItem `json:"items" binding:"required,min=1,dive"`
 }
 
+// OrderURI は GET /orders/{id} の URL の id（docs/api.md）。
+// UUID の形（小文字の 8-4-4-4-12）でないと ShouldBindUri が失敗する。
+// 形がおかしいまま DB に渡すと Postgres がエラーを返して 500 になるので、ここで止める
+type OrderURI struct {
+	ID string `uri:"id" binding:"required,uuid"`
+}
+
 // CheckoutItem はカートの1行（どの商品を何個）
 type CheckoutItem struct {
 	ProductID int64 `json:"product_id" binding:"required"`
