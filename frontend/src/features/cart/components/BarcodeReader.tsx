@@ -8,11 +8,6 @@ type BarcodeReaderProps = {
 export default function BarcodeReader({ onScan }: BarcodeReaderProps) {
   const { scanResult, error } = useBarcodeScanner(onScan);
 
-  useEffect(() => {
-
-    return () => {
-    };
-  }, []);
 
   return (
     <div style={{ textAlign: "center" }}>
