@@ -7,3 +7,20 @@ export type ProductScan = {
   price: number;
   in_stock: boolean;
 };
+
+// GET /staff/products の1件と、POST /staff/products のレスポンス。スタッフ向けなので在庫数も返る
+export type StaffProduct = {
+  id: number;
+  barcode: string;
+  name: string;
+  price: number;
+  quantity: number;
+};
+
+// POST /staff/products で送る形。店舗は送らない（Go がログイン中のスタッフの店舗を使う）
+export type CreateProductRequest = {
+  barcode: string;
+  name: string;
+  price: number;
+  quantity: number;
+};
