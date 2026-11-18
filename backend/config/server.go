@@ -5,8 +5,21 @@ import (
 	"strings"
 )
 
-// defaultAllowedOrigin は ALLOWED_ORIGINS が未設定のときに許可するオリジン（Vite の開発サーバー）
-const defaultAllowedOrigin = "http://localhost:5173"
+const (
+	// defaultAllowedOrigin は ALLOWED_ORIGINS が未設定のときに許可するオリジン（Vite の開発サーバー）
+	defaultAllowedOrigin = "http://localhost:5173"
+	// defaultPort は PORT が未設定のときに待ち受けるポート
+	defaultPort = "8080"
+)
+
+// Port は Go が待ち受けるポートを返す。PORT を読み、未設定・空なら 8080。
+// Render などのデプロイ先は PORT で待ち受けるポートを指定してくるので、それに合わせる
+func Port() string {
+	if p := strings.TrimSpace(os.Getenv("PORT")); p != "" {
+		return p
+	}
+	return defaultPort
+}
 
 // AllowedOrigins は、ブラウザから API を呼んでよいフロントのオリジン（CORS）を返す。
 // ALLOWED_ORIGINS をカンマ区切りで読み、前後の空白と末尾の / は外す（ブラウザが送る Origin には / が付かないため）。

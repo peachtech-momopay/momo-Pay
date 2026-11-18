@@ -90,5 +90,8 @@ func main() {
 		}
 	}
 
-	r.Run(":8080")
+	// PORT のポートで待ち受ける（未設定なら 8080）
+	if err := r.Run(":" + config.Port()); err != nil {
+		log.Fatal(err)
+	}
 }

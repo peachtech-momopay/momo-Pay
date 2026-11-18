@@ -5,6 +5,28 @@ import (
 	"testing"
 )
 
+func TestPort(t *testing.T) {
+	tests := []struct {
+		name string
+		env  string
+		want string
+	}{
+		{"未設定なら 8080", "", "8080"},
+		{"空白だけでも 8080", " ", "8080"},
+		{"設定したポート", "10000", "10000"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("PORT", tt.env)
+
+			if got := Port(); got != tt.want {
+				t.Errorf("Port() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestAllowedOrigins(t *testing.T) {
 	tests := []struct {
 		name string
