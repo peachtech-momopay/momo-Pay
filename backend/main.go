@@ -11,6 +11,7 @@ import (
 	"backend/repositories"
 	"backend/services"
 
+	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 )
 
@@ -46,6 +47,14 @@ func main() {
 	defer db.Close()
 
 	r := gin.Default()
+
+	// ブラウザのフロントから呼んでよいオリジン（CORS）。許可していないオリジンからの呼び出しは 403 になる。
+	// Stripe の Webhook のようにブラウザ以外から来るリクエストには Origin が無いので、ここでは止まらない
+	corsConfig := cors.DefaultConfig()
+	corsConfig.AllowOrigins = config.AllowedOrigins()
+	corsConfig.AddAllowHeaders("Authorization") // BE-2 でフロントが Supabase のトークンを付けて呼ぶため
+	r.Use(cors.New(corsConfig))
+	log.Printf("CORS: 許可するオリジン %v", corsConfig.AllowOrigins)
 
 	productRepo := repositories.NewProductRepository(db)
 	productService := services.NewProductService(productRepo)
