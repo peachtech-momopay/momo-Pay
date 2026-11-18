@@ -55,6 +55,20 @@ backend/
         └── POST /staff/stock
 ```
 
+## 環境変数
+全部の項目と書き方は `backend/.env.example` にある。ローカルは `backend/.env` を起動時に読み、Render などではダッシュボードの環境変数で渡す。
+ここには、公開 URL で動かすときに変えるものを書く。
+
+| 変数 | 未設定のとき | 中身 |
+| --- | --- | --- |
+| `ALLOWED_ORIGINS` | `http://localhost:5173` | ブラウザから API を呼んでよいフロントのオリジン（CORS）。複数はカンマ区切り。`https://` から書き、パスは付けない |
+| `PORT` | `8080` | Go が待ち受けるポート。Render は PORT を自分で設定するので、Render では入れなくてよい |
+
+CORS は `main.go` で全ルートに付けている（gin-contrib/cors）。
+- 許可していないオリジンからブラウザで呼ぶと 403 になる。フロントを公開したら、その URL を `ALLOWED_ORIGINS` に足す
+- 許可しているヘッダーは `Content-Type` と `Authorization`（BE-2 でトークンを送るため）など
+- Stripe の Webhook のようにブラウザ以外から来るリクエストには Origin が無いので、CORS では止まらない
+
 ## ファイル一覧
 
 **models/**（テーブルは [database.md](database.md)）
