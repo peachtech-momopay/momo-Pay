@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { useBarcodeScanner } from "../../../hooks/useBarcodeScanner";
 
 type BarcodeReaderProps = {
