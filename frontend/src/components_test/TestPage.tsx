@@ -7,7 +7,6 @@ import LoadingSpinner from "../components/LoadingSpinner.tsx";
 import Modal from "../components/Modal.tsx";
 import Toast from "../components/Toast.tsx";
 
-import QRCodeReader from "../features/cart/components/QRCodeReader.tsx";
 import BarcodeReader from "../features/cart/components/BarcodeReader.tsx";
 import { useCart } from "../hooks/useCart";
 
@@ -36,9 +35,6 @@ const TestPage: React.FC = () => {
       <LoadingSpinner />
       <Modal />
       <Toast message="test-toast" />
-
-      {/* QRコード読み取り */}
-      <QRCodeReader />
 
       {/* バーコード読み取り */}
       <BarcodeReader
