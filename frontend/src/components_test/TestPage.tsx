@@ -1,6 +1,6 @@
 import React from "react";
 import Button from "../components/Button.tsx";
-import Fotter from "../components/Fotter.tsx";
+import Footer from "../components/Footer.tsx";
 import Header from "../components/Header.tsx";
 import Input from "../components/Input.tsx";
 import LoadingSpinner from "../components/LoadingSpinner.tsx";
@@ -12,7 +12,7 @@ const TestPage: React.FC = () => {
   return (
     <div>
       <Button />
-      <Fotter />
+      <Footer />
       <Header />
       <Input
         id="user_id"
