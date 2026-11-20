@@ -1,0 +1,4 @@
+# .gitignore に書いたもの（dist・node_modules など）は Prettier が自動で無視する
+# ここにはそれ以外で整形しないものを書く
+package-lock.json
+public/
