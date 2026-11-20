@@ -124,7 +124,7 @@ const ProductRegister = () => {
 
     // 登録成功後にスタッフ画面へ戻る
     if (isSuccess) {
-      navigate("/staff");
+      navigate("/staff/products");
     }
   };
 
