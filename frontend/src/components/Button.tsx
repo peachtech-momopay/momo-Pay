@@ -9,6 +9,6 @@ const Buttons = () => {
       </Button>
     </Stack>
   );
-}
+};
 
 export default Buttons;

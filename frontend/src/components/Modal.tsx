@@ -1,5 +1,3 @@
-
-
 const Modal = () => {
   return <div>Moadl...</div>;
 };

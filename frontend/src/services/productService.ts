@@ -1,9 +1,5 @@
 // 商品の API（docs/api.md）。通信そのものは apiClient の apiFetch に任せる
-import type {
-  CreateProductRequest,
-  ProductScan,
-  StaffProduct,
-} from "../types";
+import type { CreateProductRequest, ProductScan, StaffProduct } from "../types";
 import { apiFetch } from "./apiClient";
 
 // バーコードから商品を1件取る（GET /products/scan）。storeId には STORE_ID を渡す。

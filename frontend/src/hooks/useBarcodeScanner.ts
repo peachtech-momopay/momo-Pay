@@ -1,9 +1,5 @@
-
 import { useEffect, useRef, useState } from "react";
-import {
-  Html5Qrcode,
-  Html5QrcodeSupportedFormats,
-} from "html5-qrcode";
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 
 // カメラの起動・停止処理を全インスタンス間で直列化する
 let cameraQueue: Promise<void> = Promise.resolve();
@@ -13,11 +9,12 @@ const isValidJan13 = (code: string): boolean => {
 
   const digits = code.split("").map(Number);
 
-  const sum = digits.slice(0, 12).reduce(
-    (total, digit, index) =>
-      total + digit * (index % 2 === 0 ? 1 : 3),
-    0,
-  );
+  const sum = digits
+    .slice(0, 12)
+    .reduce(
+      (total, digit, index) => total + digit * (index % 2 === 0 ? 1 : 3),
+      0,
+    );
 
   return (10 - (sum % 10)) % 10 === digits[12];
 };
@@ -38,9 +35,7 @@ const stopAndClear = async (reader: Html5Qrcode) => {
   }
 };
 
-export const useBarcodeScanner = (
-  onScan: (janCode: string) => void,
-) => {
+export const useBarcodeScanner = (onScan: (janCode: string) => void) => {
   const [scanResult, setScanResult] = useState("");
   const [error, setError] = useState("");
 
@@ -60,9 +55,7 @@ export const useBarcodeScanner = (
       if (cancelled) return;
 
       const currentReader = new Html5Qrcode("reader", {
-        formatsToSupport: [
-          Html5QrcodeSupportedFormats.EAN_13,
-        ],
+        formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13],
         verbose: false,
       });
 
@@ -97,7 +90,6 @@ export const useBarcodeScanner = (
             // 読み取り失敗は通常のため、何もしない
           },
         );
-
 
         // 起動中に画面を離れていた場合も停止する
         if (cancelled) {
