@@ -1,5 +1,48 @@
 # momo-Pay
 
+## 保存時の自動フォーマット
+
+VS Code で保存（Ctrl+S / Cmd+S）すると、コードが自動で整形されます。誰が書いても同じ形になるので、インデントやクォートの違いでレビューの差分が増えません。
+
+- フロント（`.ts` `.tsx` `.css` など）：Prettier
+- バックエンド（`.go`）：gofmt
+
+### はじめにやること
+
+1. リポジトリを VS Code で開くと、右下に「おすすめの拡張機能をインストールしますか？」と出るので、インストールする
+   - 出なかったら、拡張機能の画面の検索欄に `@recommended` と入れると一覧が出ます（Prettier・Go・EditorConfig）
+2. フロントの依存関係を入れる（全員が同じバージョンの Prettier を使うため）
+
+```
+cd frontend
+npm install
+```
+
+3. Go の拡張機能が「gopls などのツールをインストールしますか？」と聞いてきたら、Install All を選ぶ
+
+設定は `.vscode/settings.json` に入っているので、自分で設定する必要はありません。
+
+### コマンドで整形・チェックする
+
+```
+cd frontend
+npm run format        # 全部を整形する
+npm run format:check  # 整形されているかチェックだけする（CI と同じ）
+```
+
+Go は `cd backend` → `gofmt -l .` で、整形されていないファイルが出ます（何も出なければ OK）。
+
+### うまくいかないとき
+
+- 保存しても整形されない：右下のステータスバーで `Prettier` をクリックすると、ログが見られます。`frontend` で `npm install` が済んでいるかを確認してください
+- pull で「untracked working tree files would be overwritten」と出る：自分で作った `.vscode/settings.json` が残っています。中身を控えてから消して、もう一度 pull してください（自分だけの設定はユーザー設定（Ctrl+, / Cmd+,）に書きます）
+- Windows で `gofmt -l .` が全部のファイルを出す：作業ツリーの改行コードが CRLF のままです。自分の変更をコミットか stash してから、次のコマンドで LF に入れ直してください
+
+```
+git rm -r --cached -q .
+git reset --hard
+```
+
 ## ローカルDBとデモアカウント
 
 ### シードデータを入れる

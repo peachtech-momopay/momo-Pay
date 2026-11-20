@@ -1,0 +1,8 @@
+{
+  // リポジトリを開くと、入っていない拡張機能をインストールするよう VS Code が案内する
+  "recommendations": [
+    "esbenp.prettier-vscode",
+    "golang.go",
+    "editorconfig.editorconfig"
+  ]
+}

@@ -3,7 +3,10 @@
 Thumbs.db
 
 # IDE
-.vscode/
+# 保存時の自動フォーマットの設定と推奨拡張機能だけはチームで共有する
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 .idea/
 
 # Node
