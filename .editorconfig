@@ -1,0 +1,23 @@
+# どのエディタでも効く基本ルール（VS Code は EditorConfig 拡張機能、JetBrains は標準で読む）
+# 細かい整形は frontend は Prettier、backend は gofmt に任せる
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# Go は gofmt の決まりでタブ
+[*.go]
+indent_style = tab
+indent_size = 4
+
+[Makefile]
+indent_style = tab
+
+# Markdown は行末の空白2つが改行の意味になるので消さない
+[*.md]
+trim_trailing_whitespace = false

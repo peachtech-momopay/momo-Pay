@@ -1,0 +1,19 @@
+# 改行コードを LF に統一する
+# Windows（core.autocrlf=true）でも Mac / Linux でも、作業ツリーは LF になる。
+# これがないと、保存のたびに改行コードだけの差分が出たり、gofmt -l が全ファイルを引っかけたりする。
+* text=auto eol=lf
+
+# Windows でしか動かないスクリプトは CRLF のまま
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# バイナリ（改行コードを変換しない）
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
