@@ -1,10 +1,10 @@
 // カートを Go に送って注文を作り、支払いモーダルに渡す client_secret を受け取る（docs/flow.md の 2. ①）。
 // 通信と状態だけを持ち、画面（支払いモーダル）は持たない
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { STORE_ID } from "../constants";
 import { ApiError } from "../services/apiClient";
 import * as paymentService from "../services/paymentService";
-import type { CartItem, CheckoutResponse } from "../types";
+import type { CartItem, CheckoutResponse, Order } from "../types";
 
 // Go が合計50円未満のときに返すエラーの文言（backend/services/payment.go の ErrBelowMinimumAmount）
 const BELOW_MINIMUM_ERROR = "total amount must be at least 50 yen";
@@ -56,6 +56,61 @@ export const usePayment = () => {
     clientSecret: checkoutResult?.client_secret ?? null,
     totalAmount: checkoutResult?.total_amount ?? null,
   };
+};
+
+// 完了画面で注文の状態を見に行く間隔と回数。2秒おきに15回（30秒ほど）で打ち切る
+const POLL_INTERVAL_MS = 2_000;
+const MAX_POLLS = 15;
+
+// checking：確かめている途中、settled：paid か refunded になった、
+// timeout：30秒たっても pending のまま（在庫不足のときもここ）か、通信に失敗し続けた、notFound：注文が無い（404）
+export type OrderCheckPhase = "checking" | "settled" | "timeout" | "notFound";
+
+// 支払いのあと、Webhook で注文が paid（または refunded）になるのを待つ（docs/flow.md の 2. ④）。
+// Webhook は少し遅れて届くので、GET /orders/{id} を数秒おきに呼ぶ。画面を離れたら止める
+export const useOrderStatus = (orderId: string) => {
+  const [phase, setPhase] = useState<OrderCheckPhase>("checking");
+  const [order, setOrder] = useState<Order | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let polls = 0;
+
+    // 前の問い合わせが返ってから次を予約する（setInterval だと遅いときに問い合わせが重なる）
+    const check = async () => {
+      polls += 1;
+      try {
+        const latest = await paymentService.getOrder(orderId);
+        if (cancelled) return;
+        setOrder(latest);
+        if (latest.status !== "pending") {
+          setPhase("settled");
+          return;
+        }
+      } catch (e) {
+        if (cancelled) return;
+        if (e instanceof ApiError && e.status === 404) {
+          setPhase("notFound");
+          return;
+        }
+        // 通信の失敗は、次の回でもう一度確かめる
+      }
+      if (polls >= MAX_POLLS) {
+        setPhase("timeout");
+        return;
+      }
+      timer = setTimeout(() => void check(), POLL_INTERVAL_MS);
+    };
+
+    void check();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [orderId]);
+
+  return { phase, order };
 };
 
 // POST /checkout の失敗を、お客さんに見せる文言にする
