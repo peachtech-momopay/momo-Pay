@@ -1,99 +1,94 @@
-import Card from "@mui/material/Card";
-import CardMedia from "@mui/material/CardMedia";
-import Typography from "@mui/material/Typography";
-import CardActionArea from "@mui/material/CardActionArea";
-import Box from "@mui/material/Box";
+import type { CartItem } from "../../../types/cart.ts";
+import { Box, Stack, Typography, Button } from "@mui/material";
 
-type Props = {
-  goodName: string;
-  goodImageUrl: string;
-  goodPrice: number;
+type ProductCardProps = {
+  item: CartItem;
+  onIncrease: () => void;
+  onDecrease: () => void;
+  onRemove: () => void;
 };
 
-function ProductCard(props: Props) {
+const ProductCard = (props: ProductCardProps) => {
   return (
-    <Card sx={{ maxWidth: 200, flexShrink: 0, mr: "auto", ml: "auto" }}>
-      <CardActionArea>
-        <CardMedia
-          sx={{
-            height: 200,
-            width: 150,
-            position: "relative",
-            display: "grid",
-            gridTempleteColumns: "repeat(2, 1fr)",
-          }}
-          image={props.goodImageUrl}
-          title={props.goodName}
-        />
+    <Stack direction="row">
+      <Box
+        sx={{
+          display: "flex",
+          textAlign: "center",
+          justifyContent: "center",
+          alignItems: "center",
+          width: 90,
+          height: 81,
+          borderRadius: 1,
+          border: 3,
+        }}
+      >
+        NoPictures
+      </Box>
+      <Stack sx={{ flex: 1 }}>
         <Typography
-          sx={{
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: "vertical",
-            overflow: "hidden",
-            textAlign: "left",
-          }}
-          variant="body2"
-          component="div"
+          sx={{ fontSize: 14, ml: 0.2, textAlign: "left", fontWeight: "bold" }}
         >
-          {props.goodName}
+          {props.item.name}
         </Typography>
-        <Typography sx={{ textAlign: "left" }} variant="body1" component="div">
-          {props.goodPrice}円
+        <Typography sx={{ textAlign: "left", ml: 0.2, mt: 1 }}>
+          ¥{props.item.price}
         </Typography>
-      </CardActionArea>
-    </Card>
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "space-between",
+          }}
+        >
+          <Button
+            onClick={props.onRemove}
+            sx={{
+              minWidth: 0,
+              justifyContent: "flex-start",
+              ml: 0.2,
+              textAlign: "left",
+              color: "#A4959C",
+            }}
+          >
+            削除
+          </Button>
+          <Stack sx={{ minWidth: 0, justifyContent: "center" }} direction="row">
+            <Button
+              onClick={props.onDecrease}
+              sx={{
+                minWidth: 0,
+                ml: 15,
+                mr: 0.5,
+                mt: 0.5,
+                width: 40,
+                height: 28,
+                border: 1,
+              }}
+            >
+              -
+            </Button>
+            <Typography sx={{ mt: 0.7, fontWeight: "bold" }}>
+              {props.item.quantity}
+            </Typography>
+            <Button
+              onClick={props.onIncrease}
+              sx={{
+                minWidth: 0,
+                ml: 1,
+                mr: 1,
+                mt: 0.5,
+                width: 40,
+                height: 28,
+                border: 1,
+              }}
+            >
+              +
+            </Button>
+          </Stack>
+        </Box>
+      </Stack>
+    </Stack>
   );
-}
+};
 
-export default function MediaCard() {
-  const goodsList = [
-    {
-      id: 1,
-      goodName: "ハンバーガー",
-      goodImageUrl: "https://picsum.photos/200/300",
-      goodPrice: 100,
-    },
-    {
-      id: 2,
-      goodName: "サンドイッチ",
-      goodImageUrl: "https://picsum.photos/200/300",
-      goodPrice: 100,
-    },
-    {
-      id: 3,
-      goodName: "寿司",
-      goodImageUrl: "https://picsum.photos/200/300",
-      goodPrice: 100,
-    },
-    {
-      id: 4,
-      goodName: "ケーキ",
-      goodImageUrl: "https://picsum.photos/200/300",
-      goodPrice: 100,
-    },
-    {
-      id: 5,
-      goodName: "ドーナツ",
-      goodImageUrl: "https://picsum.photos/200/300",
-      goodPrice: 100,
-    },
-  ];
-  return (
-    <Box
-      sx={{
-        display: "grid",
-        gridTemplateColumns: "1fr 1fr",
-        gap: 1.5,
-      }}
-    >
-      {goodsList.map((good) => (
-        <ProductCard
-          key={good.id}
-          goodName={good.goodName}
-          goodImageUrl={good.goodImageUrl}
-          goodPrice={good.goodPrice}
-        ></ProductCard>
-      ))}
-    </Box>
-  );
-}
+export default ProductCard;
