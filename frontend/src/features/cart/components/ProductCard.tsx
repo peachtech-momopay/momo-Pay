@@ -25,7 +25,7 @@ const ProductCard = (props: ProductCardProps) => {
       >
         NoPictures
       </Box>
-      <Stack>
+      <Stack sx={{ flex: 1 }}>
         <Typography
           sx={{ fontSize: 14, ml: 0.2, textAlign: "left", fontWeight: "bold" }}
         >
@@ -37,6 +37,7 @@ const ProductCard = (props: ProductCardProps) => {
         <Box
           sx={{
             display: "flex",
+            justifyContent: "space-between",
           }}
         >
           <Button
