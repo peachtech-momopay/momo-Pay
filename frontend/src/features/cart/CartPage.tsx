@@ -9,6 +9,7 @@ import { ApiError } from "../../services/apiClient";
 import * as productService from "../../services/productService";
 import { formatYen } from "../../utils/formatYen";
 import PaymentModal from "../payment/PaymentModal";
+import BarcodeInput from "./components/BarcodeInput";
 import BarcodeReader from "./components/BarcodeReader";
 import ProductList from "./components/ProductList";
 
@@ -74,6 +75,7 @@ const CartPage = () => {
         </Typography>
 
         <BarcodeReader onScan={handleScan} />
+        <BarcodeInput onSubmit={handleScan} />
 
         <Typography
           component="h2"
