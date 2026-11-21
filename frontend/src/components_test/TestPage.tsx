@@ -9,6 +9,7 @@ import Toast from "../components/Toast.tsx";
 
 import BarcodeReader from "../features/cart/components/BarcodeReader.tsx";
 import { useCart } from "../hooks/useCart";
+import { formatYen } from "../utils/formatYen";
 
 const testItem = {
   id: "test-1",
@@ -53,7 +54,7 @@ const TestPage: React.FC = () => {
       <button onClick={() => removeCart(testItem)}>削除</button>
 
       <p>商品数: {totalQuantity}</p>
-      <p>合計金額: {totalPrice}円</p>
+      <p>合計金額: {formatYen(totalPrice)}</p>
 
       <pre>{JSON.stringify(cart, null, 2)}</pre>
     </div>
