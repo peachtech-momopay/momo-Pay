@@ -12,7 +12,7 @@ import { useCart } from "../hooks/useCart";
 import { formatYen } from "../utils/formatYen";
 
 const testItem = {
-  id: "test-1",
+  id: 1,
   name: "テスト商品",
   price: 500,
   quantity: 1,
