@@ -13,6 +13,16 @@ import BarcodeInput from "./components/BarcodeInput";
 import BarcodeReader from "./components/BarcodeReader";
 import ProductList from "./components/ProductList";
 
+// スマホの幅に合わせる。padding を幅に含めないと、width: 100% に padding が足されて横にはみ出す
+const pageSx = {
+  width: "100%",
+  maxWidth: 480,
+  mx: "auto",
+  px: 2,
+  py: 2,
+  boxSizing: "border-box",
+} as const;
+
 type ToastState = {
   id: number; // 同じ文言が続いても出し直せるように、Toast の key にする
   message: string;
@@ -68,7 +78,7 @@ const CartPage = () => {
   };
 
   return (
-    <Box sx={{ width: "100%", maxWidth: 480, mx: "auto", px: 2, py: 2 }}>
+    <Box sx={pageSx}>
       <Stack spacing={2}>
         <Typography component="h1" sx={{ fontSize: 24, fontWeight: "bold" }}>
           ももPay

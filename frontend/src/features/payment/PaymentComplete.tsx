@@ -22,7 +22,16 @@ const PaymentComplete = () => {
   }, [isPaid, clearCart]);
 
   return (
-    <Box sx={{ width: "100%", maxWidth: 480, mx: "auto", px: 2, py: 4 }}>
+    <Box
+      sx={{
+        width: "100%",
+        maxWidth: 480,
+        mx: "auto",
+        px: 2,
+        py: 4,
+        boxSizing: "border-box", // padding を幅に含めて、スマホで横にはみ出さないようにする
+      }}
+    >
       <Stack spacing={3} sx={{ alignItems: "center" }}>
         {phase === "checking" && (
           <>

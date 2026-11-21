@@ -24,6 +24,11 @@ import { formatYen } from "../../utils/formatYen";
 // loadStripe は描画のたびに呼ばないよう、コンポーネントの外で1回だけ呼ぶ
 const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = publishableKey ? loadStripe(publishableKey) : null;
+if (!publishableKey) {
+  console.error(
+    "VITE_STRIPE_PUBLISHABLE_KEY が未設定です（frontend/.env）。支払いモーダルでカードを入力できません",
+  );
+}
 
 type PaymentModalProps = {
   orderId: string;
@@ -71,9 +76,9 @@ const PaymentModal = (props: PaymentModalProps) => {
             </Elements>
           ) : (
             <>
+              {/* キーの名前はコンソールに出す（お客さんには見せない） */}
               <Alert severity="error">
-                決済の設定がありません（frontend/.env の
-                VITE_STRIPE_PUBLISHABLE_KEY）。スタッフに声をかけてください
+                決済の設定がありません。スタッフに声をかけてください
               </Alert>
               <Button kind="secondary" fullWidth onClick={handleClose}>
                 閉じる
