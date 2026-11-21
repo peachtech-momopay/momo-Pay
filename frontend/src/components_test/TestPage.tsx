@@ -23,7 +23,7 @@ const TestPage: React.FC = () => {
   return (
     <div>
       {/* 共通コンポーネントのテスト */}
-      <Button />
+      <Button>ボタン</Button>
       <Footer />
       <Header />
       <Input
