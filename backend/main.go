@@ -1,31 +1,97 @@
 package main
 
 import (
-	"backend/controllers"
-	"backend/repositories"
-	"backend/usecases"
+	"context"
+	"log"
+	"os"
 
+	"backend/config"
+	"backend/controllers"
+	"backend/middleware"
+	"backend/repositories"
+	"backend/services"
+
+	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 )
 
 func main() {
+	config.LoadEnv()
+
+	// DevAuth（仮の認証）を使っている間の起動時チェック。BE-2 で本物の認証に差し替えたら消す
+	if os.Getenv("APP_ENV") == "production" {
+		log.Fatal("本番では DevAuth を使えません。BE-2 の本物の認証に差し替えてください")
+	}
+	devUserID := os.Getenv("DEV_USER_ID")
+	if devUserID == "" {
+		log.Fatal("DEV_USER_ID が未設定です（supabase/seed.sql の開発用ユーザーの id）")
+	}
+	log.Printf("DevAuth: すべてのリクエストを開発用ユーザー %s（store_id=1）として扱います", devUserID)
+
+	// POST /checkout で PaymentIntent を作るのに使う。無いと決済できないので起動時に止める
+	stripeSecretKey := os.Getenv("STRIPE_SECRET_KEY")
+	if stripeSecretKey == "" {
+		log.Fatal("STRIPE_SECRET_KEY が未設定です（Stripe ダッシュボードのテスト環境の sk_test_…）")
+	}
+
+	// Webhook の署名を確かめるのに使う。無いとどの通知も受け取れず、注文が paid にならないので起動時に止める
+	stripeWebhookSecret := os.Getenv("STRIPE_WEBHOOK_SECRET")
+	if stripeWebhookSecret == "" {
+		log.Fatal("STRIPE_WEBHOOK_SECRET が未設定です（stripe listen が表示する whsec_…）")
+	}
+
+	db, err := config.NewDB(context.Background())
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
 	r := gin.Default()
 
-	productRepo := repositories.NewProductRepository()
-	productUsecase := usecases.NewProductUsecase(productRepo)
-	productCtrl := controllers.NewProductController(productUsecase)
+	// ブラウザのフロントから呼んでよいオリジン（CORS）。許可していないオリジンからの呼び出しは 403 になる。
+	// Stripe の Webhook のようにブラウザ以外から来るリクエストには Origin が無いので、ここでは止まらない
+	corsConfig := cors.DefaultConfig()
+	corsConfig.AllowOrigins = config.AllowedOrigins()
+	corsConfig.AddAllowHeaders("Authorization") // BE-2 でフロントが Supabase のトークンを付けて呼ぶため
+	r.Use(cors.New(corsConfig))
+	log.Printf("CORS: 許可するオリジン %v", corsConfig.AllowOrigins)
+
+	productRepo := repositories.NewProductRepository(db)
+	productService := services.NewProductService(productRepo)
+	productCtrl := controllers.NewProductController(productService)
+
+	paymentRepo := repositories.NewPaymentRepository(db)
+	paymentService := services.NewPaymentService(productRepo, paymentRepo, services.NewStripeGateway(stripeSecretKey), stripeWebhookSecret)
+	paymentCtrl := controllers.NewPaymentController(paymentService)
 
 	r.GET("/ping", func(c *gin.Context) {
 		c.JSON(200, gin.H{"message": "pong"})
 	})
 
-	api := r.Group("/api")
+	api := r.Group("/api/v1") // パスはすべて /api/v1 から始める（docs/api.md）
 	{
-		product := api.Group("/product")
+		// /webhooks/stripe はログイン不要（Stripe の署名で確かめる）なので、authed の外のここに置く
+		api.POST("/webhooks/stripe", paymentCtrl.StripeWebhook)
+
+		// ログインが必要なルート。ハンドラは middleware.UserID(c)・middleware.StoreID(c) で呼んだ人を取る
+		authed := api.Group("")
+		authed.Use(middleware.DevAuth(devUserID, 1)) // BE-2 で本物の認証に差し替える
 		{
-			product.GET("/:barcode", productCtrl.GetByBarcode)
+			authed.GET("/products/scan", productCtrl.Scan)
+			authed.POST("/checkout", paymentCtrl.Checkout)  // role では止めない（スタッフでも通す）
+			authed.GET("/orders/:id", paymentCtrl.GetOrder) // 本人の注文だけを返す（ほかの人の注文は 404）
+
+			// スタッフ用のルート。BE-2 で RequireStaff（スタッフ以外は 403）を付ける
+			staff := authed.Group("/staff")
+			{
+				staff.GET("/products", productCtrl.ListForStaff)
+				staff.POST("/products", productCtrl.CreateForStaff)
+			}
 		}
 	}
 
-	r.Run(":8080")
+	// PORT のポートで待ち受ける（未設定なら 8080）
+	if err := r.Run(":" + config.Port()); err != nil {
+		log.Fatal(err)
+	}
 }
