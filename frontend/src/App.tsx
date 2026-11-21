@@ -1,38 +1,39 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import TestPage from "./components_test/TestPage";
-import Button from "./components/Button";
-// import CartPage from "./features/cart/CartPage";
-import QRCodeReader from "./features/cart/components/QRCodeReader";
-import Fotter from "./components/Fotter";
-import Header from "./components/Header";
-import Input from "./components/Input";
-import LoadingSpinner from "./components/LoadingSpinner";
-import Modal from "./components/Modal";
-import Toast from "./components/Toast";
+import { useState } from "react";
+import CartPage from "./features/cart/CartPage";
+import PaymentComplete from "./features/payment/PaymentComplete.tsx";
+import Staff from "./features/staff/Home.tsx";
+import StaffProducts from "./features/inventory/StockManagement.tsx";
+import ProductRegister from "./features/product/ProductRegister.tsx";
+import NotFound from "./features/error/NotFound.tsx";
+import BarcodeReader from "./features/cart/components/BarcodeReader";
 
 function App() {
+  const [janCode, setJanCode] = useState<string>("");
+
+  const handleScan = (code: string) => {
+    setJanCode(code);
+    console.log("読み取ったJANコード:", code);
+  };
+
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/test" element={<TestPage />} />
-        <Route path="/Button" element={<Button />} />
-        <Route path="/Fotter" element={<Fotter />} />
-        <Route path="/Header" element={<Header />} />
+        <Route path="/" element={<CartPage />} />
+        <Route path="/orders/:id/complete" element={<PaymentComplete />} />
+        <Route path="/staff" element={<Staff />} />
+        <Route path="/staff/products" element={<StaffProducts />} />
+        <Route path="/staff/products/new" element={<ProductRegister />} />
         <Route
-          path="/Input"
+          path="/BarcodeReader"
           element={
-            <Input
-              id="id-test"
-              placeholder="入力欄"
-              title="title-test"
-              isShowTitle={true}
-            />
+            <>
+              <BarcodeReader onScan={handleScan} />
+              <p>読み取ったJANコード:{janCode || "未読み取り"}</p>
+            </>
           }
         />
-        <Route path="/LoadingSpinner" element={<LoadingSpinner />} />
-        <Route path="/Modal" element={<Modal />} />
-        <Route path="/Toast" element={<Toast message="test-toast" />} />
-        <Route path="/QRCodeReader" element={<QRCodeReader />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>
   );

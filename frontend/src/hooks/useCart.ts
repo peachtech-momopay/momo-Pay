@@ -1,12 +1,44 @@
+//cart:カート内商品の管理
+//addCart:同じ商品があれば数量を+1, 鳴ければ数量1で追加
+//removeCart:同じ商品があれば数量を-1, 0になれば削除
+
 import type { CartItem } from "../types";
-import { useState, useMemo, useCallback } from "react";
+import { useMemo } from "react";
+import { useLocalStorage } from "./useLocalStorage";
 
-export const useCart = (initialItems: CartItem[] = []) => {
-  const [items, setItems] = useState<CartItem[]>(initialItems);
+export const useCart = () => {
+  const [cart, setCart] = useLocalStorage<CartItem[]>("cart", []);
+  const totalQuantity = cart.reduce((total, item) => total + item.quantity, 0);
 
-  const addItem = useCallback((item: CartItem) => {
-    setItems((prevItems) => [...prevItems, item]);
-  }, []);
+  //カートへの追加
+  const addCart = (addedItem: CartItem) => {
+    setCart((currentCart) => {
+      const isInCart = currentCart.some((item) => item.id === addedItem.id);
+
+      if (isInCart) {
+        return currentCart.map((item) =>
+          item.id === addedItem.id
+            ? { ...item, quantity: item.quantity + 1 }
+            : item,
+        );
+      }
+
+      return [...currentCart, { ...addedItem, quantity: 1 }];
+    });
+  };
+
+  //カートからの削除
+  const removeCart = (removedItem: CartItem) => {
+    setCart((currentCart) =>
+      currentCart
+        .map((item) =>
+          item.id === removedItem.id
+            ? { ...item, quantity: item.quantity - 1 }
+            : item,
+        )
+        .filter((item) => item.quantity > 0),
+    );
+  };
 
   const updateQuantity = useCallback((id: string, quantity: number) => {
     setItems((prevItems) =>
@@ -21,17 +53,14 @@ export const useCart = (initialItems: CartItem[] = []) => {
   }, []);
 
   const totalPrice = useMemo(() => {
-    return items.reduce(
-      (total, item) => total + item.price * item.quantity,
-      0,
-    );
-  }, [items]);
+    return cart.reduce((total, item) => total + item.price * item.quantity, 0);
+  }, [cart]);
 
   return {
-    items,
-    addItem,
-    updateQuantity,
-    removeItem,
+    cart,
+    addCart,
+    removeCart,
+    totalQuantity,
     totalPrice,
   };
 };
