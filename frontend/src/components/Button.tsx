@@ -1,55 +1,50 @@
+import type { ReactNode } from "react";
 import MuiButton from "@mui/material/Button";
 
-type ButtonProps = {
-  children: React.ReactNode; //React.ReactNodeは「Reactが秒ができるものすべて」という意味
-  color?: "error";
-  type?: "primary" | "secondary";
-  variant?: "text" | "outlined" | "contained";
+// kind を決めると、色と塗り／枠がまとめて決まる。
+// type は HTML の <button type="submit"> と、variant・color は MUI の props と名前がぶつかるので kind にしている
+type Props = {
+  children: ReactNode; // ReactNode は「React が描画できるものすべて」という意味
+  kind?: "primary" | "secondary" | "danger"; // ピンクの塗り・白地に黒い枠・赤の塗り
   size?: "small" | "medium" | "large";
   onClick?: () => void;
 };
 
-const Button = ({
-  children,
-  color,
-  type,
-  variant,
-  size,
-  ...props
-}: ButtonProps) => {
-  const resolveColor =
-    type === "primary"
-      ? "primary"
-      : type === "secondary"
-        ? "secondary"
-        : (color ?? "primary"); //ピンク(primary⇒type)、白(secondary⇒type)、赤(error⇒color)
+// kind ごとの MUI の variant と color（ピンクと白は main.tsx のテーマで決めている）
+const kindStyles = {
+  primary: { variant: "contained", color: "primary" },
+  secondary: { variant: "outlined", color: "secondary" },
+  danger: { variant: "contained", color: "error" },
+} as const;
+
+// secondary は白なので、文字と枠を黒にして見えるようにする
+const secondarySx = {
+  color: "#000",
+  borderColor: "#000",
+  "&.MuiButton-outlined": {
+    borderColor: "#000",
+  },
+  "&.MuiButton-outlinedSecondary": {
+    borderColor: "#000",
+  },
+  "&:hover": {
+    borderColor: "#000",
+  },
+};
+
+export default function Button(props: Props) {
+  const kind = props.kind ?? "primary";
+  const size = props.size ?? "medium";
 
   return (
     <MuiButton
-      variant={variant}
-      color={resolveColor}
+      variant={kindStyles[kind].variant}
+      color={kindStyles[kind].color}
       size={size}
       onClick={props.onClick}
-      sx={{
-        ...(type === "secondary" &&
-          variant === "outlined" && {
-            color: "#000",
-            borderColor: "#000",
-            "&.MuiButton-outlined": {
-              borderColor: "#000",
-            },
-            "&.MuiButton-outlinedSecondary": {
-              borderColor: "#000",
-            },
-            "&:hover": {
-              borderColor: "#000",
-            },
-          }),
-      }}
+      sx={kind === "secondary" ? secondarySx : undefined}
     >
-      {children}
+      {props.children}
     </MuiButton>
   );
-};
-
-export default Button;
+}

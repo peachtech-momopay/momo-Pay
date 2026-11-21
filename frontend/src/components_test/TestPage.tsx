@@ -24,6 +24,10 @@ const TestPage: React.FC = () => {
     <div>
       {/* 共通コンポーネントのテスト */}
       <Button>ボタン</Button>
+      <Button kind="secondary">ボタン</Button>
+      <Button kind="danger" size="small">
+        削除
+      </Button>
       <Footer />
       <Header />
       <Input
