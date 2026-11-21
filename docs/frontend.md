@@ -1,0 +1,102 @@
+# フロントエンド（frontend/src/）
+
+> フロントのファイルを作るときに見る。名前は、UI（画面・部品）が PascalCase、ロジック（hooks・services）が camelCase。
+> 拡張子は、JSX（`<Button />` のようなタグ）を書くファイルが `.tsx`、書かないファイルが `.ts`。
+
+## 画面と URL
+
+| URL | 画面 | 見られる人 |
+| --- | --- | --- |
+| `/login` | `features/auth/LoginForm` | 誰でも |
+| `/signup` | `features/auth/RegisterForm`（招待コードは任意） | 誰でも |
+| `/` | `features/cart/CartPage`（スキャン＋カート） | user |
+| （`/` の上に重ねる） | `features/payment/PaymentModal` | user |
+| `/orders/:id/complete` | `features/payment/PaymentComplete` | user |
+| `/staff` | `features/inventory/StockManagement`（商品一覧） | staff |
+| `/staff/products/new` | `features/product/ProductRegister` | staff |
+| `/staff/stock` | `features/inventory/StockAdd` | staff |
+
+**ガードの決まり**（`routes/`）
+- `RequireAuth`：ログインしていなければ `/login` へ
+- `RequireRole`：role が違えば戻す。`/staff/*` に staff 以外が来たら `/` へ、`/` と `/orders/*` に staff が来たら `/staff` へ
+- ログインしたら、いったん `/` へ移動するだけでよい。staff なら `RequireRole` が `/staff` へ戻す
+- role は `useAuth` が `GET /me` から取る
+
+## 全体
+
+```
+src/
+├── main.tsx       Vite の入口。App を出すだけ
+├── App.tsx        URL と画面の対応（React Router）。Header もここで付ける
+├── routes/        ログイン・role のガード
+├── components/    どの機能でも使う UI 部品
+├── features/      機能ごとの画面
+├── hooks/         状態の管理
+└── services/      通信（Go・Supabase）
+```
+
+## components/
+特定の機能に依存しない UI 部品。
+
+| 部品 | 役目 |
+| --- | --- |
+| Button | ボタン（色・サイズの種類を持つ） |
+| Input | 入力欄 |
+| Modal | 画面の上に重ねる枠 |
+| Header | 上部のナビ。ログアウトもここ |
+| Footer | 下部のナビ |
+| LoadingSpinner | 通信中の表示 |
+| Toast | 数秒出る通知（「商品を登録しました」「エラーが発生しました」など） |
+
+## features/
+機能ごとのフォルダ。直下に画面本体を置き、その画面でしか使わない部品は `components/` に入れる。ほかの機能でも使えそうになったら、上の共通 `components/` に移してよい。
+
+```
+features/
+├── auth/
+│   ├── LoginForm
+│   └── RegisterForm
+├── cart/                  買う人
+│   ├── components/
+│   │   ├── BarcodeReader  カメラでバーコードを読む
+│   │   ├── ProductCard    カートの商品1つ（個数±・削除）
+│   │   └── ProductList    カートの一覧・空のとき・合計
+│   └── CartPage
+├── payment/               買う人
+│   ├── PaymentModal       合計と Stripe の Payment Element
+│   └── PaymentComplete    注文の状態を見て、paid ならカートを空にする
+├── product/               スタッフ
+│   └── ProductRegister    バーコード・商品名・価格・最初の在庫
+└── inventory/             スタッフ
+    ├── components/
+    │   └── StockTable     名前・価格・在庫数の表
+    ├── StockManagement    商品一覧。登録と在庫追加への入口
+    └── StockAdd           スキャンして足す数を入れる
+```
+
+## hooks/
+
+| フック | 役目 |
+| --- | --- |
+| useAuth.tsx | ログイン状態と role（`GET /me`）を全画面に配る。画面全体を包む `AuthProvider` も同じファイルにあり、JSX を返すので `.tsx`。招待コードを送ったあとは `refreshMe()` で role を取り直す |
+| useCart.ts | カートの中身と合計。同じ商品は個数+1、個数の増減・削除。localStorage に保存し、決済が成功したら空にする |
+| usePayment.ts | カートを `/checkout` に送って client_secret を受け取る。完了画面で注文の状態を確かめる |
+| useProducts.ts | 商品の状態 |
+| useInventory.ts | 在庫管理の状態 |
+| useLocalStorage.ts | ブラウザへの保存（useCart から使う） |
+
+カートの1件（CartItem）は `productId`・`name`・`price`・`quantity` を持つ。
+
+## services/
+Go や Supabase との通信はすべてここに書く。**画面やフックから直接 `fetch` しない。**
+
+| ファイル | 役目 |
+| --- | --- |
+| apiClient.ts | Go への通信の共通設定（接続先・トークンを付ける・エラー処理・タイムアウト） |
+| authService.ts | Supabase Auth でのログイン・サインアップ、招待コードの送信 |
+| productService.ts | バーコードからの商品取得、スタッフの商品一覧・登録 |
+| inventoryService.ts | スタッフの在庫追加 |
+| paymentService.ts | `/checkout`、注文の状態の取得 |
+| supabaseClient.ts | Supabase の窓口。`createClient` はここで1回だけ |
+
+`supabaseClient` を使ってよいのは `authService`・`apiClient`・`useAuth` だけ。商品や注文のデータは、必ず Go の API を通す。

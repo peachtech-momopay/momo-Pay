@@ -1,0 +1,65 @@
+# フロントエンド（React + Vite + TypeScript）の CI
+#
+# 実行時間を節約するための設定:
+#   - PR を作った時・更新した時だけ実行（main への push では実行しない）
+#   - Draft PR では実行しない（Ready for review にした時点で実行）
+#   - frontend/ 以下に変更があった PR だけ実行
+#   - 同じ PR に新しい push が来たら、古い実行は自動でキャンセル
+#   - npm の依存関係をキャッシュ
+#   - 1 ジョブにまとめて、ジョブごとの分単位切り上げを減らす
+#
+# ディレクトリ名が frontend でない場合は、このファイル内の「frontend」を一括置換してください。
+
+name: Frontend CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-ci.yml"
+  workflow_dispatch: # Actions タブから手動実行もできる
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: lint / typecheck / build / test
+    if: github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10 # 無限ループ等で枠を使い切らないための保険
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: コードを取得
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Node.js をセットアップ
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc # プロジェクトの基準（.nvmrc）に合わせる
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 依存関係をインストール
+        run: npm ci
+
+      - name: Lint
+        # package.json の "lint" スクリプト（ESLint でも oxlint でも OK）を実行
+        run: npm run lint --if-present
+
+      - name: 型チェック + ビルド
+        # Vite の React+TS テンプレートでは build が "tsc -b && vite build" なので型チェックも兼ねる
+        run: npm run build
+
+      - name: テスト
+        # test スクリプトが無ければスキップ。Vitest は CI 環境では自動で 1 回だけ実行される
+        run: npm run test --if-present
