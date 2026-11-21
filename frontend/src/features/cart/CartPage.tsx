@@ -8,6 +8,7 @@ import { usePayment } from "../../hooks/usePayment";
 import { ApiError } from "../../services/apiClient";
 import * as productService from "../../services/productService";
 import { formatYen } from "../../utils/formatYen";
+import PaymentModal from "../payment/PaymentModal";
 import BarcodeReader from "./components/BarcodeReader";
 import ProductList from "./components/ProductList";
 
@@ -31,6 +32,8 @@ const CartPage = () => {
 
   // バーコードを読んだら Go に商品を聞き、結果に応じて Toast を出すかカートに入れる
   const handleScan = async (barcode: string) => {
+    // 支払いモーダルを開いている間は、カメラに映ってもカートを変えない（注文の中身とずれないように）
+    if (payment.clientSecret) return;
     try {
       const product = await productService.scan(STORE_ID, barcode);
       if (!product.in_stock) {
@@ -104,6 +107,17 @@ const CartPage = () => {
           {payment.loading ? "準備しています…" : "購入へ進む"}
         </Button>
       </Stack>
+
+      {/* 注文ができたら支払いモーダルを重ねる。注文ごとに作り直す（client_secret は1回しか渡せない） */}
+      {payment.orderId && payment.clientSecret && payment.totalAmount !== null && (
+        <PaymentModal
+          key={payment.orderId}
+          orderId={payment.orderId}
+          clientSecret={payment.clientSecret}
+          totalAmount={payment.totalAmount}
+          onClose={payment.reset}
+        />
+      )}
 
       {toast && (
         <Toast key={toast.id} message={toast.message} severity={toast.severity} />
