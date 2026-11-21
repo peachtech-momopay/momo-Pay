@@ -4,6 +4,7 @@ import Button from "../../components/Button";
 import Toast from "../../components/Toast";
 import { MIN_CHARGE_AMOUNT, STORE_ID } from "../../constants";
 import { useCart } from "../../hooks/useCart";
+import { usePayment } from "../../hooks/usePayment";
 import { ApiError } from "../../services/apiClient";
 import * as productService from "../../services/productService";
 import { formatYen } from "../../utils/formatYen";
@@ -19,6 +20,7 @@ type ToastState = {
 // カート画面（/）。スキャン → 商品取得 → カートに追加、を1画面でする（docs/flow.md の 1.）
 const CartPage = () => {
   const { cart, addCart, removeCart, deleteCart, totalPrice } = useCart();
+  const payment = usePayment();
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastIdRef = useRef(0);
 
@@ -53,7 +55,13 @@ const CartPage = () => {
 
   const isEmpty = cart.length === 0;
   const isBelowMinimum = !isEmpty && totalPrice < MIN_CHARGE_AMOUNT;
-  const canPurchase = !isEmpty && !isBelowMinimum;
+  // 送信中も押せない（連打で注文が増えないように。usePayment の中でも止めている）
+  const canPurchase = !isEmpty && !isBelowMinimum && !payment.loading;
+
+  // 「購入へ進む」：カートの商品 id と個数を Go に送って注文を作る
+  const handlePurchase = () => {
+    void payment.checkout(cart);
+  };
 
   return (
     <Box sx={{ width: "100%", maxWidth: 480, mx: "auto", px: 2, py: 2 }}>
@@ -84,9 +92,16 @@ const CartPage = () => {
           </Alert>
         )}
 
-        {/* 押したときの処理（注文を作って支払いモーダルを開く）は FE-12・FE-13 でつなぐ */}
-        <Button kind="primary" size="large" fullWidth disabled={!canPurchase}>
-          購入へ進む
+        {payment.error && <Alert severity="error">{payment.error}</Alert>}
+
+        <Button
+          kind="primary"
+          size="large"
+          fullWidth
+          disabled={!canPurchase}
+          onClick={handlePurchase}
+        >
+          {payment.loading ? "準備しています…" : "購入へ進む"}
         </Button>
       </Stack>
 
