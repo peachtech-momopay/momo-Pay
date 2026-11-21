@@ -7,6 +7,8 @@ type Props = {
   children: ReactNode; // ReactNode は「React が描画できるものすべて」という意味
   kind?: "primary" | "secondary" | "danger"; // ピンクの塗り・白地に黒い枠・赤の塗り
   size?: "small" | "medium" | "large";
+  disabled?: boolean; // true で押せなくなる（50円未満・送信中など）
+  fullWidth?: boolean; // true で横幅いっぱいに広げる（スマホの購入ボタンなど）
   onClick?: () => void;
 };
 
@@ -41,6 +43,8 @@ export default function Button(props: Props) {
       variant={kindStyles[kind].variant}
       color={kindStyles[kind].color}
       size={size}
+      disabled={props.disabled}
+      fullWidth={props.fullWidth}
       onClick={props.onClick}
       sx={kind === "secondary" ? secondarySx : undefined}
     >
