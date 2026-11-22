@@ -11,6 +11,7 @@ import {
 } from "@stripe/react-stripe-js";
 import {
   Alert,
+  Box,
   Dialog,
   DialogContent,
   DialogTitle,
@@ -24,6 +25,8 @@ import { formatYen } from "../../utils/formatYen";
 // loadStripe は描画のたびに呼ばないよう、コンポーネントの外で1回だけ呼ぶ
 const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = publishableKey ? loadStripe(publishableKey) : null;
+// テスト用のキーのときだけ、テストカードの番号を案内する（本物のカードは通らないため）
+const isTestMode = publishableKey?.startsWith("pk_test_") ?? false;
 if (!publishableKey) {
   console.error(
     "VITE_STRIPE_PUBLISHABLE_KEY が未設定です（frontend/.env）。支払いモーダルでカードを入力できません",
@@ -57,6 +60,29 @@ const PaymentModal = (props: PaymentModalProps) => {
               {formatYen(props.totalAmount)}
             </Typography>
           </Stack>
+
+          {stripePromise && isTestMode && (
+            <Alert severity="info" icon={false}>
+              <Box sx={{ fontWeight: "bold" }}>テスト用カード</Box>
+              <Box
+                sx={{
+                  fontSize: 18,
+                  fontWeight: "bold",
+                  letterSpacing: 1,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                4242 4242 4242 4242
+              </Box>
+              {/* 狭い画面では「／」のところで折り返す */}
+              <Box>
+                期限は未来の日付／
+                <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                  CVC は好きな 3 桁
+                </Box>
+              </Box>
+            </Alert>
+          )}
 
           {stripePromise ? (
             <Elements
