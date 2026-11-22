@@ -140,8 +140,10 @@ function PayForm(props: PayFormProps) {
 
   return (
     <Stack spacing={2}>
-      {/* 名義欄は出さない（billingDetails の設定は標準の auto のまま） */}
+      {/* 名義欄は出さない（billingDetails の設定は標準の auto のまま）。
+          Link（メールや電話番号でカードを保存する仕組み）は出さない。カードは保存せず、個人情報も集めないため */}
       <PaymentElement
+        options={{ wallets: { link: "never" } }}
         onReady={() => setReady(true)}
         onLoadError={(e) =>
           setError(e.error.message ?? "支払いの入力欄を読み込めませんでした")
