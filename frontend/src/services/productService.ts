@@ -28,3 +28,19 @@ export function createStaffProduct(
     body: JSON.stringify(input),
   });
 }
+
+export type CreateProductInput = {
+  barcode: string;
+  name: string;
+  price: number;
+  quantity: number;
+}
+// 商品を登録する
+export async function createProduct(
+  product: CreateProductInput,
+): Promise<void> {
+  await apiFetch<unknown>("/staff/products", {
+    method: "POST",
+    body: JSON.stringify(product),
+  });
+}
