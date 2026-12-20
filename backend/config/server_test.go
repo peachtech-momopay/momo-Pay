@@ -59,3 +59,42 @@ func TestAllowedOrigins(t *testing.T) {
 		})
 	}
 }
+
+func TestAllowedIPs(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     string
+		want    []string
+		wantErr bool
+	}{
+		{"未設定なら nil", "", nil, false},
+		{"IP は /32 になる", "203.0.113.10", []string{"203.0.113.10/32"}, false},
+		{
+			"CIDR・IPv6・前後の空白",
+			" 198.51.100.0/24 , 2001:db8::1 ",
+			[]string{"198.51.100.0/24", "2001:db8::1/128"},
+			false,
+		},
+		{"CIDR のホスト部は落とす", "198.51.100.5/24", []string{"198.51.100.0/24"}, false},
+		{"読めない値はエラー", "203.0.113.10,school", nil, true},
+		{"読めない CIDR はエラー", "203.0.113.0/99", nil, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("ALLOWED_IPS", tt.env)
+
+			got, err := AllowedIPs()
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
+			}
+			var gotStr []string
+			for _, p := range got {
+				gotStr = append(gotStr, p.String())
+			}
+			if !slices.Equal(gotStr, tt.want) {
+				t.Errorf("AllowedIPs() = %v, want %v", gotStr, tt.want)
+			}
+		})
+	}
+}

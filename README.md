@@ -126,3 +126,35 @@ STRIPE_WEBHOOK_SECRET=whsec_…
 
 どちらも Discord の一般チャンネルにあります。GitHub や README には貼らないでください。
 本番キー（`pk_live_…` / `sk_live_…`）は使いません。
+
+## シークレットの扱い
+
+キーが漏れる一番多い原因は、コードの穴より「うっかりコミット」です。次を守ってください。
+
+- **秘密の値は `.env` にだけ書く**：`backend/.env`・`frontend/.env` は `.gitignore` で Git に入らないようにしています。`.env.example` には本物の値を書かず、`sk_test_replace_me` のようなダミーにします
+- **フロントに秘密の値を置かない**：`VITE_` で始まる値はビルド結果に埋め込まれ、誰でも見られます。フロントに入れてよいのは公開可能キー（`pk_test_…`）と API の URL だけです
+- **GitHub（コード・README・Issue・PR）やほかのチャットに貼らない**：キーは Discord の一般チャンネルにだけ置きます
+- **本番キー（`pk_live_…` / `sk_live_…`）は使わない**：展示も Stripe のテストモードで行います
+- **Render などのデプロイ先**：キーはダッシュボードの環境変数に入れます。リポジトリには入れません
+- **コミットの前に確認する**：`git status` で `.env` が出ていないことを見てからコミットします
+
+### 漏らしてしまったら
+
+1. **先にキーを作り直す**：Stripe はダッシュボードの「API キー」でシークレットキーをロール（再発行）、Supabase は Project Settings → API でキーを再発行します。履歴を消すのはそのあとです（push した時点で、もう誰かに見られたと考えます）
+2. 新しいキーを、各自の `.env` と Render の環境変数に入れ直します
+3. チームに共有します
+
+過去に `.env` をコミットしていないかは、次のコマンドで確かめられます（何も出なければ OK）。
+
+```
+git log --all --oneline -- '*.env'
+```
+
+### CI のセキュリティチェック
+
+PR を作ると、次が自動で走ります。
+
+- バックエンド：golangci-lint（`backend/.golangci.yml`。gosec でセキュリティの問題も見る）
+- フロントエンド：ESLint（`npm run lint`）
+
+ローカルで先に確かめるときは、`backend` で `golangci-lint run`、`frontend` で `npm run lint` を実行します。

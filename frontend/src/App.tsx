@@ -1,8 +1,7 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useState } from "react";
 import CartPage from "./features/cart/CartPage";
 import PaymentComplete from "./features/payment/PaymentComplete.tsx";
-import Staff from "./features/staff/Home.tsx";
 import StaffProducts from "./features/inventory/StockManagement.tsx";
 import ProductRegister from "./features/product/ProductRegister.tsx";
 import NotFound from "./features/error/NotFound.tsx";
@@ -24,27 +23,30 @@ function App() {
   });
 
   return (
-    <ThemeProvider theme={theme}>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<CartPage />} />
-          <Route path="/orders/:id/complete" element={<PaymentComplete />} />
-          <Route path="/staff" element={<Staff />} />
-          <Route path="/staff/products" element={<StaffProducts />} />
-          <Route path="/staff/products/new" element={<ProductRegister />} />
-          <Route
-            path="/BarcodeReader"
-            element={
-              <>
-                <BarcodeReader onScan={handleScan} />
-                <p>読み取ったJANコード:{janCode || "未読み取り"}</p>
-              </>
-            }
-          />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
-    </ThemeProvider>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<CartPage />} />
+        <Route path="/orders/:id/complete" element={<PaymentComplete />} />
+        {/* スタッフのホームは商品一覧（docs/frontend.md の 画面と URL） */}
+        <Route path="/staff" element={<StaffProducts />} />
+        {/* 以前の URL。ブックマークなどから来ても一覧に戻す */}
+        <Route
+          path="/staff/products"
+          element={<Navigate to="/staff" replace />}
+        />
+        <Route path="/staff/products/new" element={<ProductRegister />} />
+        <Route
+          path="/BarcodeReader"
+          element={
+            <>
+              <BarcodeReader onScan={handleScan} />
+              <p>読み取ったJANコード:{janCode || "未読み取り"}</p>
+            </>
+          }
+        />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 

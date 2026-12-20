@@ -1,6 +1,8 @@
 package config
 
 import (
+	"fmt"
+	"net/netip"
 	"os"
 	"strings"
 )
@@ -36,4 +38,39 @@ func AllowedOrigins() []string {
 		return []string{defaultAllowedOrigin}
 	}
 	return origins
+}
+
+// AllowedIPs は、API を呼んでよい IP の一覧（INF-6）を返す。
+// ALLOWED_IPS をカンマ区切りで読む。203.0.113.10 のような IP も 203.0.113.0/24 のような CIDR も書ける（IPv6 も可）。
+// 未設定・空なら nil を返す（IP では止めない）。読めない値があればエラーにする（書き間違いで全部通してしまわないように）
+func AllowedIPs() ([]netip.Prefix, error) {
+	var prefixes []netip.Prefix
+	for _, s := range strings.Split(os.Getenv("ALLOWED_IPS"), ",") {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			continue
+		}
+		if strings.Contains(s, "/") {
+			p, err := netip.ParsePrefix(s)
+			if err != nil {
+				return nil, fmt.Errorf("ALLOWED_IPS の %q を CIDR として読めません: %w", s, err)
+			}
+			prefixes = append(prefixes, p.Masked())
+			continue
+		}
+		addr, err := netip.ParseAddr(s)
+		if err != nil {
+			return nil, fmt.Errorf("ALLOWED_IPS の %q を IP として読めません: %w", s, err)
+		}
+		addr = addr.Unmap()
+		prefixes = append(prefixes, netip.PrefixFrom(addr, addr.BitLen()))
+	}
+	return prefixes, nil
+}
+
+// ClientIPHeader は、呼んだ人の本当の IP が入っているヘッダー名（CLIENT_IP_HEADER）を返す。
+// デプロイ先のプロキシが自分で書き込むヘッダー（Render なら True-Client-IP など）を指定する。
+// 未設定なら ""（ヘッダーは信用せず、TCP の接続元の IP を使う）
+func ClientIPHeader() string {
+	return strings.TrimSpace(os.Getenv("CLIENT_IP_HEADER"))
 }
