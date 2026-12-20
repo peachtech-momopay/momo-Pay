@@ -64,6 +64,7 @@ backend/
 | `ALLOWED_ORIGINS` | `http://localhost:5173` | ブラウザから API を呼んでよいフロントのオリジン（CORS）。複数はカンマ区切り。`https://` から書き、パスは付けない |
 | `PORT` | `8080` | Go が待ち受けるポート。Render は PORT を自分で設定するので、Render では入れなくてよい |
 | `ALLOWED_IPS` | 制限しない | API を呼んでよい IP（INF-6）。カンマ区切りで、IP（`203.0.113.10`）も CIDR（`203.0.113.0/24`）も書ける。ほかの IP からは 403 |
+| `DATABASE_URL` | 起動時に止まる | Postgres の接続先。クラウドの Supabase は Session pooler（5432番）か直結にする。Transaction pooler（6543番）なら Go が自動で simple protocol（prepared statement を使わない）にする。DSN に `default_query_exec_mode=…` を書けばそちらが優先 |
 | `CLIENT_IP_HEADER` | 接続元の IP を使う | 呼んだ人の本当の IP が入っているヘッダー（Render なら `True-Client-IP` など）。デプロイ先のプロキシが自分で書き込むヘッダーだけを指定する |
 
 CORS は `main.go` で全ルートに付けている（gin-contrib/cors）。

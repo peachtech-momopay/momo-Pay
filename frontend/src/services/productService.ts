@@ -32,6 +32,7 @@ export function createStaffProduct(
 export type CreateProductInput = {
   barcode: string;
   name: string;
+  volume_ml: number | null;
   price: number;
   quantity: number;
 }

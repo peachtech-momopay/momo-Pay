@@ -10,6 +10,7 @@ import (
 // PaymentService のテストで本物の Stripe を呼ばずに済むように interface にしている
 type PaymentGateway interface {
 	CreatePaymentIntent(ctx context.Context, orderID string, amount int) (*CreatedPaymentIntent, error)
+	CancelAbandonedPaymentIntent(ctx context.Context, paymentIntentID string) (bool, error)
 }
 
 // CreatedPaymentIntent は、作った PaymentIntent のうち使う値だけ
@@ -52,4 +53,30 @@ func newPaymentIntentParams(orderID string, amount int) *stripe.PaymentIntentCre
 	params.AddMetadata("order_id", orderID)
 	params.SetIdempotencyKey("pi-" + orderID)
 	return params
+}
+
+// CancelAbandonedPaymentIntent は、まだ払われていない PaymentIntent を Stripe で取り消す。
+// 取り消した（もともと取り消されていた）ら true。支払い中・支払い済みなど、取り消してはいけない状態なら何もせず false。
+// 先に Stripe で取り消すので、そのあとで払われて「canceled の注文にお金だけ入る」ことは起きない
+func (g *stripeGateway) CancelAbandonedPaymentIntent(ctx context.Context, paymentIntentID string) (bool, error) {
+	pi, err := g.sc.V1PaymentIntents.Retrieve(ctx, paymentIntentID, nil)
+	if err != nil {
+		return false, err
+	}
+	switch pi.Status {
+	case stripe.PaymentIntentStatusCanceled:
+		return true, nil
+	case stripe.PaymentIntentStatusRequiresPaymentMethod, stripe.PaymentIntentStatusRequiresConfirmation:
+		// カードを入れていない・拒否されたまま。取り消してよい
+	default:
+		// requires_action（3D セキュアやコンビニ払いの途中）・processing・succeeded などは触らない
+		return false, nil
+	}
+	params := &stripe.PaymentIntentCancelParams{
+		CancellationReason: stripe.String(string(stripe.PaymentIntentCancellationReasonAbandoned)),
+	}
+	if _, err := g.sc.V1PaymentIntents.Cancel(ctx, paymentIntentID, params); err != nil {
+		return false, err
+	}
+	return true, nil
 }

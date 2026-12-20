@@ -15,8 +15,9 @@ export type CheckoutResponse = {
 };
 
 // 注文の状態（docs/database.md）。
-// pending：支払い待ち（在庫不足で止まったときもこのまま）、paid：支払い済み、refunded：返金した
-export type OrderStatus = "pending" | "paid" | "refunded";
+// pending：支払い待ち（在庫不足で止まったときもこのまま）、paid：支払い済み、refunded：返金した、
+// canceled：支払われないまま1時間ほどたったので取り消した
+export type OrderStatus = "pending" | "paid" | "refunded" | "canceled";
 
 // GET /orders/{id} のレスポンス
 export type Order = {

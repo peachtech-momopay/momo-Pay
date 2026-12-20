@@ -17,6 +17,7 @@ const ProductRegister = () => {
   // フォームの入力値
   const [barcode, setBarcode] = useState("");
   const [name, setName] = useState("");
+  const [volume, setVolume] = useState(""); // 容量（ml）。空なら容量なし
   const [price, setPrice] = useState("");
   const [quantity, setQuantity] = useState("");
 
@@ -45,9 +46,31 @@ const ProductRegister = () => {
       return;
     }
 
+    // バーコードは JAN の8桁か13桁の数字だけ
+    if (!/^(\d{8}|\d{13})$/.test(barcode.trim())) {
+      setToast({
+        message: "バーコードは8桁か13桁の数字で入力してください。",
+        severity: "error",
+      });
+      return;
+    }
+
     // 数値への変換
     const numericPrice = Number(price);
     const numericQuantity = Number(quantity);
+    const numericVolume = volume.trim() === "" ? null : Number(volume);
+
+    // 容量は空か、1以上の整数
+    if (
+      numericVolume !== null &&
+      (!Number.isInteger(numericVolume) || numericVolume < 1)
+    ) {
+      setToast({
+        message: "容量には1以上の整数（ml）を入力するか、空にしてください。",
+        severity: "error",
+      });
+      return;
+    }
 
     // 数値とマイナス値の確認
     if (
@@ -69,6 +92,7 @@ const ProductRegister = () => {
       await createProduct({
         barcode: barcode.trim(),
         name: name.trim(),
+        volume_ml: numericVolume,
         price: numericPrice,
         quantity: numericQuantity,
       });
@@ -178,8 +202,23 @@ const ProductRegister = () => {
             type="text"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="商品名を入力"
+            placeholder="例：いろはす（容量は下の欄に入れる）"
             required
+            style={{ display: "block", width: "100%", padding: "8px" }}
+          />
+        </div>
+
+        {/* 容量（シリーズ商品は、名前を同じにして容量で分ける） */}
+        <div style={{ marginBottom: "20px" }}>
+          <label htmlFor="volume">容量（ml・任意）</label>
+          <input
+            id="volume"
+            type="number"
+            min="1"
+            step="1"
+            value={volume}
+            onChange={(event) => setVolume(event.target.value)}
+            placeholder="例：500（容量で分かれない商品は空のまま）"
             style={{ display: "block", width: "100%", padding: "8px" }}
           />
         </div>

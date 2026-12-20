@@ -158,22 +158,35 @@ func TestListByStore_Error(t *testing.T) {
 	}
 }
 
-// 登録は、引数の店舗とリクエストの値で repository を呼び、作った商品を返すこと
+// 登録は、引数の店舗とリクエストの値（名前は前後の空白を取る）で repository を呼び、作った商品を返すこと
 func TestCreate(t *testing.T) {
-	repo := &fakeProductRepo{product: &models.Product{ID: 11, StoreID: 2, Barcode: "4900000000115", Name: "水 500ml", Price: 0, Quantity: 0}}
-	req := request.CreateProductRequest{Barcode: "4900000000115", Name: "水 500ml", Price: intPtr(0), Quantity: intPtr(0)}
+	repo := &fakeProductRepo{product: &models.Product{ID: 11, StoreID: 2, Barcode: "4900000000115", Name: "水", VolumeML: intPtr(500), Price: 0, Quantity: 0}}
+	req := request.CreateProductRequest{Barcode: "4900000000115", Name: " 水　", VolumeML: intPtr(500), Price: intPtr(0), Quantity: intPtr(0)}
 
 	got, err := NewProductService(repo).Create(context.Background(), 2, req)
 	if err != nil {
 		t.Fatalf("err = %v, want nil", err)
 	}
-	wantCreate := &models.Product{StoreID: 2, Barcode: "4900000000115", Name: "水 500ml", Price: 0, Quantity: 0}
+	wantCreate := &models.Product{StoreID: 2, Barcode: "4900000000115", Name: "水", VolumeML: intPtr(500), Price: 0, Quantity: 0}
 	if !reflect.DeepEqual(repo.gotCreate, wantCreate) {
 		t.Errorf("repository got %+v, want %+v", repo.gotCreate, wantCreate)
 	}
-	want := &response.StaffProduct{ID: 11, Barcode: "4900000000115", Name: "水 500ml", Price: 0, Quantity: 0}
+	want := &response.StaffProduct{ID: 11, Barcode: "4900000000115", Name: "水", VolumeML: intPtr(500), Price: 0, Quantity: 0}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got = %+v, want %+v", got, want)
+	}
+}
+
+// 名前が空白だけ（全角スペースも）なら ErrInvalidProductName で、repository を呼ばないこと
+func TestCreate_BlankName(t *testing.T) {
+	repo := &fakeProductRepo{}
+	req := request.CreateProductRequest{Barcode: "4900000000115", Name: " 　 ", Price: intPtr(100), Quantity: intPtr(1)}
+	_, err := NewProductService(repo).Create(context.Background(), 1, req)
+	if !errors.Is(err, ErrInvalidProductName) {
+		t.Errorf("err = %v, want ErrInvalidProductName", err)
+	}
+	if repo.gotCreate != nil {
+		t.Error("名前が空白だけなのに repository を呼んでいる")
 	}
 }
 

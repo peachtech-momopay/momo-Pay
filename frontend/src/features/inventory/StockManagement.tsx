@@ -116,6 +116,9 @@ useEffect(() => {
                 商品名
               </th>
               <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
+                容量
+              </th>
+              <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
                 税込価格
               </th>
               <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
@@ -135,6 +138,11 @@ useEffect(() => {
                 </td>
                 <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
                   {product.name}
+                </td>
+                <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
+                  {product.volume_ml === null
+                    ? "—"
+                    : `${product.volume_ml.toLocaleString("ja-JP")}ml`}
                 </td>
                 <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
                   {product.price.toLocaleString("ja-JP")}円

@@ -61,11 +61,15 @@ func (ctrl *ProductController) ListForStaff(c *gin.Context) {
 func (ctrl *ProductController) CreateForStaff(c *gin.Context) {
 	var req request.CreateProductRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "barcode and name are required, price and quantity must be 0 or more"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "barcode must be 8 or 13 digits, name is required, price and quantity must be 0 or more, volume_ml must be 1 or more"})
 		return
 	}
 
 	product, err := ctrl.service.Create(c.Request.Context(), middleware.StoreID(c), req)
+	if errors.Is(err, services.ErrInvalidProductName) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 	if errors.Is(err, services.ErrProductAlreadyExists) {
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 		return

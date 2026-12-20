@@ -9,7 +9,7 @@ type Checkout struct {
 }
 
 // Order は GET /orders/{id} で返す形（docs/api.md）。
-// Status は pending / paid / refunded。完了画面はこれが pending でなくなるまで数秒おきに呼ぶ
+// Status は pending / paid / refunded / canceled。完了画面はこれが pending でなくなるまで数秒おきに呼ぶ
 type Order struct {
 	OrderID     string `json:"order_id"`
 	Status      string `json:"status"`

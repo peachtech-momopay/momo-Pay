@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 )
@@ -23,7 +25,13 @@ func NewDB(ctx context.Context) (*pgxpool.Pool, error) {
 		return nil, errors.New("DATABASE_URL が設定されていません")
 	}
 
-	pool, err := pgxpool.New(ctx, dsn)
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return nil, fmt.Errorf("DB 接続の設定に失敗しました: %w", err)
+	}
+	useSimpleProtocolForPooler(cfg, dsn)
+
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("DB 接続の設定に失敗しました: %w", err)
 	}
@@ -37,4 +45,20 @@ func NewDB(ctx context.Context) (*pgxpool.Pool, error) {
 	}
 
 	return pool, nil
+}
+
+// supabasePoolerTransactionPort は、Supabase の Transaction pooler（Supavisor の transaction モード）のポート
+const supabasePoolerTransactionPort = 6543
+
+// useSimpleProtocolForPooler は、Transaction pooler（6543番）につなぐときに、pgx の prepared statement を使わないようにする。
+// Transaction pooler は1つの SQL ごとに別の接続に振り分けるので、pgx が既定で作る prepared statement が
+// 「見つからない・もうある」エラーになる。DSN に default_query_exec_mode を書いてあれば、その指定を優先する
+func useSimpleProtocolForPooler(cfg *pgxpool.Config, dsn string) {
+	if cfg.ConnConfig.Port != supabasePoolerTransactionPort {
+		return
+	}
+	if strings.Contains(dsn, "default_query_exec_mode") {
+		return
+	}
+	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
 }

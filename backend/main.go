@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"os"
+	"time"
 
 	"backend/config"
 	"backend/controllers"
@@ -83,6 +84,9 @@ func main() {
 	paymentService := services.NewPaymentService(productRepo, paymentRepo, services.NewStripeGateway(stripeSecretKey), stripeWebhookSecret)
 	paymentCtrl := controllers.NewPaymentController(paymentService)
 
+	// 支払われないまま放置された pending の注文を、定期的に canceled にする（docs/database.md の「注文の状態」）
+	go cancelStaleOrdersLoop(paymentService)
+
 	r.GET("/ping", func(c *gin.Context) {
 		c.JSON(200, gin.H{"message": "pong"})
 	})
@@ -114,5 +118,29 @@ func main() {
 	// PORT のポートで待ち受ける（未設定なら 8080）
 	if err := r.Run(":" + config.Port()); err != nil {
 		log.Fatal(err)
+	}
+}
+
+// 放置された注文を探す間隔と、pending のまま何分たったら放置とみなすか
+const (
+	staleOrderCheckInterval = 10 * time.Minute
+	staleOrderAge           = 60 * time.Minute
+)
+
+// cancelStaleOrdersLoop は、staleOrderCheckInterval ごとに CancelStaleOrders を呼ぶ。サーバーが止まるまで続く
+func cancelStaleOrdersLoop(paymentService services.PaymentService) {
+	ticker := time.NewTicker(staleOrderCheckInterval)
+	defer ticker.Stop()
+	for range ticker.C {
+		ctx, cancel := context.WithTimeout(context.Background(), staleOrderCheckInterval/2)
+		n, err := paymentService.CancelStaleOrders(ctx, staleOrderAge)
+		cancel()
+		if err != nil {
+			log.Printf("cancel stale orders: %v", err)
+			continue
+		}
+		if n > 0 {
+			log.Printf("cancel stale orders: %d 件の注文を canceled にしました", n)
+		}
 	}
 }

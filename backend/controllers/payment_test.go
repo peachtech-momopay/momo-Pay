@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"backend/dto/request"
 	"backend/dto/response"
@@ -58,6 +59,10 @@ func (f *fakePaymentService) HandleStripeWebhook(_ context.Context, payload []by
 	f.gotPayload = payload
 	f.gotSignature = signature
 	return f.webhookErr
+}
+
+func (f *fakePaymentService) CancelStaleOrders(context.Context, time.Duration) (int, error) {
+	return 0, nil
 }
 
 // serveCheckout は、DevAuth で開発用ユーザーが呼んだことにして POST /checkout に body を送る
