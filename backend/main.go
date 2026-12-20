@@ -26,7 +26,7 @@ func main() {
 	if devUserID == "" {
 		log.Fatal("DEV_USER_ID が未設定です（supabase/seed.sql の開発用ユーザーの id）")
 	}
-	log.Printf("DevAuth: すべてのリクエストを開発用ユーザー %s（store_id=1）として扱います", devUserID)
+	log.Printf("DevAuth: すべてのリクエストを開発用ユーザー %s（store_id=1）として扱います", devUserID) //nolint:gosec // 起動する人が決める環境変数で、リクエストからは入らない
 
 	// POST /checkout で PaymentIntent を作るのに使う。無いと決済できないので起動時に止める
 	stripeSecretKey := os.Getenv("STRIPE_SECRET_KEY")
@@ -47,6 +47,25 @@ func main() {
 	defer db.Close()
 
 	r := gin.Default()
+
+	// 呼んだ人の IP（c.ClientIP()）の取り方（INF-6）。X-Forwarded-For は呼ぶ側が好きな値を書けるので、どのプロキシも信用しない。
+	// CLIENT_IP_HEADER を設定したら、デプロイ先のプロキシが書き込むそのヘッダーの IP を使う（Render なら True-Client-IP など）
+	if err := r.SetTrustedProxies(nil); err != nil {
+		log.Fatal(err)
+	}
+	if h := config.ClientIPHeader(); h != "" {
+		r.TrustedPlatform = h
+		log.Printf("ClientIP: %s ヘッダーの IP を呼んだ人の IP として使います", h)
+	}
+
+	// API を呼んでよい IP（INF-6）。未設定なら制限しない
+	allowedIPs, err := config.AllowedIPs()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if len(allowedIPs) > 0 {
+		log.Printf("ALLOWED_IPS: %v 以外からの API は 403 にします（/webhooks/stripe と /ping は除く）", allowedIPs)
+	}
 
 	// ブラウザのフロントから呼んでよいオリジン（CORS）。許可していないオリジンからの呼び出しは 403 になる。
 	// Stripe の Webhook のようにブラウザ以外から来るリクエストには Origin が無いので、ここでは止まらない
@@ -74,7 +93,9 @@ func main() {
 		api.POST("/webhooks/stripe", paymentCtrl.StripeWebhook)
 
 		// ログインが必要なルート。ハンドラは middleware.UserID(c)・middleware.StoreID(c) で呼んだ人を取る
+		// IPAllowlist は CORS（r.Use）より後ろなので、403 にも CORS のヘッダーが付く
 		authed := api.Group("")
+		authed.Use(middleware.IPAllowlist(allowedIPs))
 		authed.Use(middleware.DevAuth(devUserID, 1)) // BE-2 で本物の認証に差し替える
 		{
 			authed.GET("/products/scan", productCtrl.Scan)
