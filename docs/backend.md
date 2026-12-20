@@ -63,11 +63,20 @@ backend/
 | --- | --- | --- |
 | `ALLOWED_ORIGINS` | `http://localhost:5173` | ブラウザから API を呼んでよいフロントのオリジン（CORS）。複数はカンマ区切り。`https://` から書き、パスは付けない |
 | `PORT` | `8080` | Go が待ち受けるポート。Render は PORT を自分で設定するので、Render では入れなくてよい |
+| `ALLOWED_IPS` | 制限しない | API を呼んでよい IP（INF-6）。カンマ区切りで、IP（`203.0.113.10`）も CIDR（`203.0.113.0/24`）も書ける。ほかの IP からは 403 |
+| `CLIENT_IP_HEADER` | 接続元の IP を使う | 呼んだ人の本当の IP が入っているヘッダー（Render なら `True-Client-IP` など）。デプロイ先のプロキシが自分で書き込むヘッダーだけを指定する |
 
 CORS は `main.go` で全ルートに付けている（gin-contrib/cors）。
 - 許可していないオリジンからブラウザで呼ぶと 403 になる。フロントを公開したら、その URL を `ALLOWED_ORIGINS` に足す
 - 許可しているヘッダーは `Content-Type` と `Authorization`（BE-2 でトークンを送るため）など
 - Stripe の Webhook のようにブラウザ以外から来るリクエストには Origin が無いので、CORS では止まらない
+
+IP の制限（INF-6）は `middleware/ipallowlist.go`。`ALLOWED_IPS` を設定したときだけ動く。
+- `authed` のグループ（`/products/scan`・`/checkout`・`/orders/:id`・`/staff/...`）に付けている。`/webhooks/stripe`（Stripe のサーバーから届く。署名で確かめている）と `/ping` には付けない
+- CORS より後ろで止めるので、403 にも CORS のヘッダーが付き、フロントでは CORS のエラーではなく 403 に見える
+- 呼んだ人の IP は `c.ClientIP()`。どのプロキシも信用しない設定（`SetTrustedProxies(nil)`）なので、偽の `X-Forwarded-For` ではすり抜けられない。プロキシの後ろでは `CLIENT_IP_HEADER` で本当の IP のヘッダーを指定する
+- デプロイ先でどのヘッダーに本当の IP が入るかは、一度ヘッダーをログに出して確かめる。設定したら、学校の外から偽のヘッダーを付けて呼んでも 403 になることを確かめる
+- 困ったら `ALLOWED_IPS` を消して再デプロイすれば、元どおり全部通る
 
 ## ファイル一覧
 
