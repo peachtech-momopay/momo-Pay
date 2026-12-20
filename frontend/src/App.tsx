@@ -23,30 +23,32 @@ function App() {
   });
 
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<CartPage />} />
-        <Route path="/orders/:id/complete" element={<PaymentComplete />} />
-        {/* スタッフのホームは商品一覧（docs/frontend.md の 画面と URL） */}
-        <Route path="/staff" element={<StaffProducts />} />
-        {/* 以前の URL。ブックマークなどから来ても一覧に戻す */}
-        <Route
-          path="/staff/products"
-          element={<Navigate to="/staff" replace />}
-        />
-        <Route path="/staff/products/new" element={<ProductRegister />} />
-        <Route
-          path="/BarcodeReader"
-          element={
-            <>
-              <BarcodeReader onScan={handleScan} />
-              <p>読み取ったJANコード:{janCode || "未読み取り"}</p>
-            </>
-          }
-        />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-    </BrowserRouter>
+    <ThemeProvider theme = {theme}>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<CartPage />} />
+          <Route path="/orders/:id/complete" element={<PaymentComplete />} />
+          {/* スタッフのホームは商品一覧（docs/frontend.md の 画面と URL） */}
+          <Route path="/staff" element={<StaffProducts />} />
+          {/* 以前の URL。ブックマークなどから来ても一覧に戻す */}
+          <Route
+            path="/staff/products"
+            element={<Navigate to="/staff" replace />}
+          />
+          <Route path="/staff/products/new" element={<ProductRegister />} />
+          <Route
+            path="/BarcodeReader"
+            element={
+              <>
+                <BarcodeReader onScan={handleScan} />
+                <p>読み取ったJANコード:{janCode || "未読み取り"}</p>
+              </>
+            }
+          />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </BrowserRouter>
+    </ThemeProvider>
   );
 }
 
