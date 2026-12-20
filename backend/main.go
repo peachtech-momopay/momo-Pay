@@ -140,7 +140,7 @@ func cancelStaleOrdersLoop(paymentService services.PaymentService) {
 			continue
 		}
 		if n > 0 {
-			log.Printf("cancel stale orders: %d 件の注文を canceled にしました", n)
+			log.Printf("cancel stale orders: %d 件の注文を canceled にしました", n) //nolint:gosec // n は件数（int）で、外から入る文字列は含まない
 		}
 	}
 }
