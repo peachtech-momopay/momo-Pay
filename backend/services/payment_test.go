@@ -7,6 +7,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"backend/dto/request"
 	"backend/dto/response"
@@ -37,6 +38,13 @@ type fakePaymentRepo struct {
 	findErr      error
 	gotFindOrder string
 	gotFindUser  string
+
+	staleOrders      []models.Order // ListStalePendingOrders で返す
+	staleErr         error
+	gotStaleBefore   time.Time
+	cancelChanged    map[string]bool  // MarkCanceled で返す。無い id は true
+	cancelErr        map[string]error // MarkCanceled で返すエラー
+	gotCanceledOrder []string
 }
 
 func (f *fakePaymentRepo) CreateOrder(_ context.Context, order *models.Order, items []models.OrderItem) (string, error) {
@@ -59,6 +67,22 @@ func (f *fakePaymentRepo) FindOrderByIDAndUser(_ context.Context, orderID, userI
 	return f.order, f.findErr
 }
 
+func (f *fakePaymentRepo) ListStalePendingOrders(_ context.Context, createdBefore time.Time, _ int) ([]models.Order, error) {
+	f.gotStaleBefore = createdBefore
+	return f.staleOrders, f.staleErr
+}
+
+func (f *fakePaymentRepo) MarkCanceled(_ context.Context, orderID string) (bool, error) {
+	f.gotCanceledOrder = append(f.gotCanceledOrder, orderID)
+	if err := f.cancelErr[orderID]; err != nil {
+		return false, err
+	}
+	if changed, ok := f.cancelChanged[orderID]; ok {
+		return changed, nil
+	}
+	return true, nil
+}
+
 // InTx は fn に tx を渡すだけ。エラーのときの取り消しはしない（テストではエラーが返ることだけを見る）
 func (f *fakePaymentRepo) InTx(_ context.Context, fn func(repositories.PaymentTx) error) error {
 	f.inTxCalls++
@@ -76,6 +100,21 @@ type fakeGateway struct {
 	called     bool
 	gotOrderID string
 	gotAmount  int
+
+	cancelResult map[string]bool  // CancelAbandonedPaymentIntent で返す。無い id は true
+	cancelErr    map[string]error // CancelAbandonedPaymentIntent で返すエラー
+	gotCancelPI  []string
+}
+
+func (f *fakeGateway) CancelAbandonedPaymentIntent(_ context.Context, paymentIntentID string) (bool, error) {
+	f.gotCancelPI = append(f.gotCancelPI, paymentIntentID)
+	if err := f.cancelErr[paymentIntentID]; err != nil {
+		return false, err
+	}
+	if ok, found := f.cancelResult[paymentIntentID]; found {
+		return ok, nil
+	}
+	return true, nil
 }
 
 func (f *fakeGateway) CreatePaymentIntent(_ context.Context, orderID string, amount int) (*CreatedPaymentIntent, error) {
@@ -368,8 +407,6 @@ func (f *fakePaymentTx) MarkPaid(context.Context, string) error {
 	return nil
 }
 
-func strPtr(s string) *string { return &s }
-
 // newWebhookFakes は、pi_123 の pending の注文（お茶×2・パン×1）と在庫（お茶20・パン1）を用意する
 func newWebhookFakes() (*fakePaymentRepo, *fakePaymentTx) {
 	tx := &fakePaymentTx{
@@ -546,4 +583,61 @@ func TestHandleStripeWebhook_DBErrors(t *testing.T) {
 			t.Errorf("status = %q, want pending", tx.order.Status)
 		}
 	})
+}
+
+func strPtr(s string) *string { return &s }
+
+// 放置された注文：PaymentIntent を取り消せたもの・PaymentIntent が無いものだけを canceled にすること。
+// 取り消してはいけない（払われている途中など）・取り消しに失敗した注文は pending のまま、次の注文へ進むこと
+func TestCancelStaleOrders(t *testing.T) {
+	paymentRepo := &fakePaymentRepo{
+		staleOrders: []models.Order{
+			{ID: "o-abandoned", StripePaymentIntentID: strPtr("pi_abandoned")},
+			{ID: "o-no-pi"},
+			{ID: "o-paying", StripePaymentIntentID: strPtr("pi_paying")},
+			{ID: "o-stripe-error", StripePaymentIntentID: strPtr("pi_error")},
+			{ID: "o-paid-meanwhile", StripePaymentIntentID: strPtr("pi_paid_meanwhile")},
+			{ID: "o-db-error", StripePaymentIntentID: strPtr("pi_db_error")},
+		},
+		cancelChanged: map[string]bool{"o-paid-meanwhile": false},
+		cancelErr:     map[string]error{"o-db-error": errors.New("connection refused")},
+	}
+	gateway := &fakeGateway{
+		cancelResult: map[string]bool{"pi_paying": false},
+		cancelErr:    map[string]error{"pi_error": errors.New("stripe down")},
+	}
+	svc := NewPaymentService(&fakeProductRepo{}, paymentRepo, gateway, "whsec_test")
+
+	before := time.Now()
+	n, err := svc.CancelStaleOrders(context.Background(), time.Hour)
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if n != 2 {
+		t.Errorf("canceled = %d, want 2（o-abandoned と o-no-pi）", n)
+	}
+	if d := before.Add(-time.Hour).Sub(paymentRepo.gotStaleBefore); d < -time.Second || d > time.Second {
+		t.Errorf("createdBefore = %v, want 1時間前", paymentRepo.gotStaleBefore)
+	}
+	wantPI := []string{"pi_abandoned", "pi_paying", "pi_error", "pi_paid_meanwhile", "pi_db_error"}
+	if !reflect.DeepEqual(gateway.gotCancelPI, wantPI) {
+		t.Errorf("Stripe で取り消そうとした = %v, want %v", gateway.gotCancelPI, wantPI)
+	}
+	wantMarked := []string{"o-abandoned", "o-no-pi", "o-paid-meanwhile", "o-db-error"}
+	if !reflect.DeepEqual(paymentRepo.gotCanceledOrder, wantMarked) {
+		t.Errorf("canceled にしようとした = %v, want %v", paymentRepo.gotCanceledOrder, wantMarked)
+	}
+}
+
+// 一覧を読めないときはエラーを返し、Stripe も呼ばないこと
+func TestCancelStaleOrders_ListError(t *testing.T) {
+	dbErr := errors.New("connection refused")
+	gateway := &fakeGateway{}
+	svc := NewPaymentService(&fakeProductRepo{}, &fakePaymentRepo{staleErr: dbErr}, gateway, "whsec_test")
+	if _, err := svc.CancelStaleOrders(context.Background(), time.Hour); !errors.Is(err, dbErr) {
+		t.Errorf("err = %v, want %v", err, dbErr)
+	}
+	if len(gateway.gotCancelPI) != 0 {
+		t.Error("一覧を読めないのに Stripe を呼んでいる")
+	}
 }

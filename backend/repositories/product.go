@@ -36,15 +36,15 @@ func NewProductRepository(db *pgxpool.Pool) ProductRepository {
 }
 
 // FindByStoreAndBarcode は、店舗とバーコードが一致する商品を1件返す。
-// スキャンに要る列（id・name・price・quantity）だけを読む。無ければ ErrNotFound
+// スキャンに要る列（id・name・volume_ml・price・quantity）だけを読む。無ければ ErrNotFound
 func (r *productRepository) FindByStoreAndBarcode(ctx context.Context, storeID int64, barcode string) (*models.Product, error) {
 	p := models.Product{StoreID: storeID, Barcode: barcode}
 	err := r.db.QueryRow(ctx,
-		`SELECT id, name, price, quantity
+		`SELECT id, name, volume_ml, price, quantity
 		 FROM public.products
 		 WHERE store_id = $1 AND barcode = $2`,
 		storeID, barcode,
-	).Scan(&p.ID, &p.Name, &p.Price, &p.Quantity)
+	).Scan(&p.ID, &p.Name, &p.VolumeML, &p.Price, &p.Quantity)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -55,10 +55,10 @@ func (r *productRepository) FindByStoreAndBarcode(ctx context.Context, storeID i
 }
 
 // ListByStore は、店舗の商品を id の順に返す。
-// 一覧に要る列（id・barcode・name・price・quantity）だけを読む。1件も無ければ空のスライス
+// 一覧に要る列（id・barcode・name・volume_ml・price・quantity）だけを読む。1件も無ければ空のスライス
 func (r *productRepository) ListByStore(ctx context.Context, storeID int64) ([]models.Product, error) {
 	rows, err := r.db.Query(ctx,
-		`SELECT id, barcode, name, price, quantity
+		`SELECT id, barcode, name, volume_ml, price, quantity
 		 FROM public.products
 		 WHERE store_id = $1
 		 ORDER BY id`,
@@ -72,7 +72,7 @@ func (r *productRepository) ListByStore(ctx context.Context, storeID int64) ([]m
 	products := []models.Product{}
 	for rows.Next() {
 		p := models.Product{StoreID: storeID}
-		if err := rows.Scan(&p.ID, &p.Barcode, &p.Name, &p.Price, &p.Quantity); err != nil {
+		if err := rows.Scan(&p.ID, &p.Barcode, &p.Name, &p.VolumeML, &p.Price, &p.Quantity); err != nil {
 			return nil, err
 		}
 		products = append(products, p)
@@ -119,11 +119,11 @@ func (r *productRepository) ListByStoreAndIDs(ctx context.Context, storeID int64
 func (r *productRepository) Create(ctx context.Context, p *models.Product) (*models.Product, error) {
 	created := models.Product{StoreID: p.StoreID}
 	err := r.db.QueryRow(ctx,
-		`INSERT INTO public.products (store_id, barcode, name, price, quantity)
-		 VALUES ($1, $2, $3, $4, $5)
-		 RETURNING id, barcode, name, price, quantity`,
-		p.StoreID, p.Barcode, p.Name, p.Price, p.Quantity,
-	).Scan(&created.ID, &created.Barcode, &created.Name, &created.Price, &created.Quantity)
+		`INSERT INTO public.products (store_id, barcode, name, volume_ml, price, quantity)
+		 VALUES ($1, $2, $3, $4, $5, $6)
+		 RETURNING id, barcode, name, volume_ml, price, quantity`,
+		p.StoreID, p.Barcode, p.Name, p.VolumeML, p.Price, p.Quantity,
+	).Scan(&created.ID, &created.Barcode, &created.Name, &created.VolumeML, &created.Price, &created.Quantity)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
 		return nil, ErrDuplicate

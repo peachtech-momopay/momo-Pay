@@ -8,6 +8,7 @@ import { usePayment } from "../../hooks/usePayment";
 import { ApiError } from "../../services/apiClient";
 import * as productService from "../../services/productService";
 import { formatYen } from "../../utils/formatYen";
+import { productLabel } from "../../utils/productLabel";
 import PaymentModal from "../payment/PaymentModal";
 import BarcodeInput from "./components/BarcodeInput";
 import BarcodeReader from "./components/BarcodeReader";
@@ -51,13 +52,14 @@ const CartPage = () => {
         showToast("在庫切れです", "warning");
         return;
       }
+      const label = productLabel(product); // 「いろはす 500ml」のように容量も付ける
       addCart({
         id: product.id,
-        name: product.name,
+        name: label,
         price: product.price,
         quantity: 1,
       });
-      showToast(`${product.name} をカートに入れました`, "success");
+      showToast(`${label} をカートに入れました`, "success");
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) {
         showToast("この商品は登録されていません", "error");

@@ -42,8 +42,9 @@
 `?store_id=1&barcode=4901234567890`
 
 ```json
-{ "id": 1, "name": "お茶 500ml", "price": 150, "in_stock": true }
+{ "id": 1, "name": "お茶", "volume_ml": 500, "price": 150, "in_stock": true }
 ```
+- `name` は容量を含まない名前、`volume_ml` は容量（ml）。容量で分かれない商品は `null`。画面には「お茶 500ml」のようにつなげて出す（フロントの `utils/productLabel.ts`）
 - 商品がなければ 404
 - 在庫が0でも 200 で返し、`in_stock: false` にする
 
@@ -66,7 +67,7 @@
 ```json
 { "order_id": "3f2a…", "status": "paid", "total_amount": 500 }
 ```
-- `status` は pending / paid / refunded（意味は [database.md](database.md#注文の状態)）
+- `status` は pending / paid / refunded / canceled（意味は [database.md](database.md#注文の状態)）
 - 本人の注文でなければ 404
 
 ## POST /webhooks/stripe
@@ -84,16 +85,19 @@ Stripe からの通知専用。中で何をするかは [flow.md の「③ 支�
 
 ## GET /staff/products
 ```json
-[ { "id": 1, "barcode": "4901234567890", "name": "お茶 500ml", "price": 150, "quantity": 12 } ]
+[ { "id": 1, "barcode": "4901234567890", "name": "お茶", "volume_ml": 500, "price": 150, "quantity": 12 } ]
 ```
 - 自分の店舗の商品だけを返す
 
 ## POST /staff/products
 ```json
-{ "barcode": "4901234567890", "name": "お茶 500ml", "price": 150, "quantity": 12 }
+{ "barcode": "4901234567890", "name": "お茶", "volume_ml": 500, "price": 150, "quantity": 12 }
 ```
 → 201 で、作った商品を返す
-- `barcode` は必須、`price` と `quantity` は0以上
+- `barcode` は必須で、数字だけの8桁か13桁（JAN）
+- `name` は必須。前後の空白は取り、空白だけなら 400。容量は名前に入れず `volume_ml` に入れる
+- `volume_ml` は任意。送るなら1以上、容量で分かれない商品は省くか `null`
+- `price` と `quantity` は0以上
 - 同じ店舗に同じバーコードがあれば 409
 
 ## POST /staff/stock

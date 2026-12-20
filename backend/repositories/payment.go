@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 	"errors"
+	"time"
 
 	"backend/models"
 
@@ -16,6 +17,8 @@ type PaymentRepository interface {
 	SetPaymentIntentID(ctx context.Context, orderID, paymentIntentID string) error
 	FindOrderByIDAndUser(ctx context.Context, orderID, userID string) (*models.Order, error)
 	InTx(ctx context.Context, fn func(tx PaymentTx) error) error
+	ListStalePendingOrders(ctx context.Context, createdBefore time.Time, limit int) ([]models.Order, error)
+	MarkCanceled(ctx context.Context, orderID string) (bool, error)
 }
 
 // PaymentTx は、1つのトランザクションの中でする操作（Webhook で支払いを確定するため）。
@@ -66,10 +69,11 @@ func (r *paymentRepository) CreateOrder(ctx context.Context, order *models.Order
 	}
 
 	for _, item := range items {
+		// store_id は注文と同じ。DB の複合外部キーで、商品も同じ店舗のものしか入らない
 		_, err := tx.Exec(ctx,
-			`INSERT INTO public.order_items (order_id, product_id, quantity, unit_price)
-			 VALUES ($1, $2, $3, $4)`,
-			orderID, item.ProductID, item.Quantity, item.UnitPrice,
+			`INSERT INTO public.order_items (order_id, store_id, product_id, quantity, unit_price)
+			 VALUES ($1, $2, $3, $4, $5)`,
+			orderID, order.StoreID, item.ProductID, item.Quantity, item.UnitPrice,
 		)
 		if err != nil {
 			return "", err
@@ -119,6 +123,51 @@ func (r *paymentRepository) FindOrderByIDAndUser(ctx context.Context, orderID, u
 		return nil, err
 	}
 	return &o, nil
+}
+
+// ListStalePendingOrders は、createdBefore より前に作られて pending のままの注文を、古い順に limit 件まで返す
+// （支払われないまま放置された注文を canceled にするため）。id と stripe_payment_intent_id だけを読む
+func (r *paymentRepository) ListStalePendingOrders(ctx context.Context, createdBefore time.Time, limit int) ([]models.Order, error) {
+	rows, err := r.db.Query(ctx,
+		`SELECT id, stripe_payment_intent_id
+		 FROM public.orders
+		 WHERE status = $1 AND created_at < $2
+		 ORDER BY created_at
+		 LIMIT $3`,
+		models.OrderStatusPending, createdBefore, limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	orders := []models.Order{}
+	for rows.Next() {
+		o := models.Order{Status: models.OrderStatusPending}
+		if err := rows.Scan(&o.ID, &o.StripePaymentIntentID); err != nil {
+			return nil, err
+		}
+		orders = append(orders, o)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return orders, nil
+}
+
+// MarkCanceled は、pending の注文を canceled にして、canceled_at に今の時刻を入れる。
+// その間に Webhook で paid になっていたら変えずに false を返す（pending のときだけ変える）
+func (r *paymentRepository) MarkCanceled(ctx context.Context, orderID string) (bool, error) {
+	tag, err := r.db.Exec(ctx,
+		`UPDATE public.orders
+		 SET status = $2, canceled_at = now()
+		 WHERE id = $1 AND status = $3`,
+		orderID, models.OrderStatusCanceled, models.OrderStatusPending,
+	)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
 }
 
 // InTx は fn を1つのトランザクションで実行する。fn が nil を返せば COMMIT し、エラーを返せば取り消す。

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"time"
 
 	"backend/dto/request"
 	"backend/dto/response"
@@ -46,7 +47,11 @@ type PaymentService interface {
 	Checkout(ctx context.Context, userID string, req request.CheckoutRequest) (*response.Checkout, error)
 	GetOrder(ctx context.Context, userID, orderID string) (*response.Order, error)
 	HandleStripeWebhook(ctx context.Context, payload []byte, signature string) error
+	CancelStaleOrders(ctx context.Context, olderThan time.Duration) (int, error)
 }
+
+// staleOrderBatchSize は、CancelStaleOrders が1回で見る注文の数の上限（Stripe を呼びすぎないため）
+const staleOrderBatchSize = 50
 
 type paymentService struct {
 	productRepo   repositories.ProductRepository
@@ -225,4 +230,39 @@ func (s *paymentService) confirmPayment(ctx context.Context, paymentIntentID str
 		}
 		return tx.MarkPaid(ctx, order.ID)
 	})
+}
+
+// CancelStaleOrders は、作ってから olderThan より長く pending のままの注文を canceled にし、canceled にした数を返す。
+// 「購入へ進む」のあと支払わずに離れた注文が、pending のまま溜まらないようにする（main.go が定期的に呼ぶ）。
+//   - PaymentIntent がある注文は、先に Stripe で取り消す。払われている途中・払われた後なら取り消さず pending のまま
+//     （在庫不足で止まった注文もここ。返金は BE-9b（#67））
+//   - PaymentIntent が無い注文（Stripe で作れなかった）は、そのまま canceled にする
+//   - 1件が失敗してもログを出して次へ進む。DB から一覧を読めないときだけエラーを返す
+func (s *paymentService) CancelStaleOrders(ctx context.Context, olderThan time.Duration) (int, error) {
+	orders, err := s.paymentRepo.ListStalePendingOrders(ctx, time.Now().Add(-olderThan), staleOrderBatchSize)
+	if err != nil {
+		return 0, err
+	}
+	canceled := 0
+	for _, o := range orders {
+		if o.StripePaymentIntentID != nil {
+			ok, err := s.gateway.CancelAbandonedPaymentIntent(ctx, *o.StripePaymentIntentID)
+			if err != nil {
+				log.Printf("cancel stale order: 注文 %s の PaymentIntent を取り消せない: %v", o.ID, err)
+				continue
+			}
+			if !ok {
+				continue
+			}
+		}
+		changed, err := s.paymentRepo.MarkCanceled(ctx, o.ID)
+		if err != nil {
+			log.Printf("cancel stale order: 注文 %s を canceled にできない: %v", o.ID, err)
+			continue
+		}
+		if changed {
+			canceled++
+		}
+	}
+	return canceled, nil
 }

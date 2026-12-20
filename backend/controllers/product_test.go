@@ -73,14 +73,14 @@ func TestScan(t *testing.T) {
 			query:    "?store_id=1&barcode=4900000000016",
 			svc:      &fakeProductService{product: &response.ProductScan{ID: 1, Name: "お茶 500ml", Price: 150, InStock: true}},
 			wantCode: http.StatusOK,
-			wantBody: `{"id":1,"name":"お茶 500ml","price":150,"in_stock":true}`,
+			wantBody: `{"id":1,"name":"お茶 500ml","volume_ml":null,"price":150,"in_stock":true}`,
 		},
 		{
 			name:     "在庫0でも200で in_stock が false",
 			query:    "?store_id=1&barcode=4900000000054",
 			svc:      &fakeProductService{product: &response.ProductScan{ID: 5, Name: "グミ", Price: 120, InStock: false}},
 			wantCode: http.StatusOK,
-			wantBody: `{"id":5,"name":"グミ","price":120,"in_stock":false}`,
+			wantBody: `{"id":5,"name":"グミ","volume_ml":null,"price":120,"in_stock":false}`,
 		},
 		{
 			name:     "商品が無ければ404",
@@ -171,8 +171,8 @@ func TestListForStaff(t *testing.T) {
 				{ID: 5, Barcode: "4900000000054", Name: "グミ", Price: 120, Quantity: 0},
 			}},
 			wantCode: http.StatusOK,
-			wantBody: `[{"id":1,"barcode":"4900000000016","name":"お茶 500ml","price":150,"quantity":12},` +
-				`{"id":5,"barcode":"4900000000054","name":"グミ","price":120,"quantity":0}]`,
+			wantBody: `[{"id":1,"barcode":"4900000000016","name":"お茶 500ml","volume_ml":null,"price":150,"quantity":12},` +
+				`{"id":5,"barcode":"4900000000054","name":"グミ","volume_ml":null,"price":120,"quantity":0}]`,
 		},
 		{
 			name:     "商品が無ければ200で空の配列",
@@ -238,17 +238,31 @@ func TestCreateForStaff(t *testing.T) {
 	}{
 		{
 			name:     "登録できたら201で、作った商品を返す",
-			body:     `{"barcode":"4900000000115","name":"水 500ml","price":100,"quantity":12}`,
-			svc:      &fakeProductService{created: &response.StaffProduct{ID: 11, Barcode: "4900000000115", Name: "水 500ml", Price: 100, Quantity: 12}},
+			body:     `{"barcode":"4900000000115","name":"いろはす","volume_ml":500,"price":130,"quantity":12}`,
+			svc:      &fakeProductService{created: &response.StaffProduct{ID: 11, Barcode: "4900000000115", Name: "いろはす", VolumeML: intPtr(500), Price: 130, Quantity: 12}},
 			wantCode: http.StatusCreated,
-			wantBody: `{"id":11,"barcode":"4900000000115","name":"水 500ml","price":100,"quantity":12}`,
+			wantBody: `{"id":11,"barcode":"4900000000115","name":"いろはす","volume_ml":500,"price":130,"quantity":12}`,
+		},
+		{
+			name:     "容量なし（null）でも登録できる",
+			body:     `{"barcode":"4900000000023","name":"おにぎり 鮭","volume_ml":null,"price":160,"quantity":10}`,
+			svc:      &fakeProductService{created: &response.StaffProduct{ID: 13, Barcode: "4900000000023", Name: "おにぎり 鮭", Price: 160, Quantity: 10}},
+			wantCode: http.StatusCreated,
+			wantBody: `{"id":13,"barcode":"4900000000023","name":"おにぎり 鮭","volume_ml":null,"price":160,"quantity":10}`,
+		},
+		{
+			name:     "名前が空白だけなら400",
+			body:     `{"barcode":"4900000000115","name":"  ","price":100,"quantity":12}`,
+			svc:      &fakeProductService{err: services.ErrInvalidProductName},
+			wantCode: http.StatusBadRequest,
+			wantBody: `{"error":"name must not be blank"}`,
 		},
 		{
 			name:     "0円・在庫0も登録できる",
 			body:     `{"barcode":"4900000000122","name":"試供品","price":0,"quantity":0}`,
 			svc:      &fakeProductService{created: &response.StaffProduct{ID: 12, Barcode: "4900000000122", Name: "試供品", Price: 0, Quantity: 0}},
 			wantCode: http.StatusCreated,
-			wantBody: `{"id":12,"barcode":"4900000000122","name":"試供品","price":0,"quantity":0}`,
+			wantBody: `{"id":12,"barcode":"4900000000122","name":"試供品","volume_ml":null,"price":0,"quantity":0}`,
 		},
 		{
 			name:     "同じバーコードがあれば409",
@@ -309,6 +323,10 @@ func TestCreateForStaff_BadRequest(t *testing.T) {
 		{"quantity がマイナス", `{"barcode":"4900000000115","name":"水 500ml","price":100,"quantity":-1}`},
 		{"price が数字でない", `{"barcode":"4900000000115","name":"水 500ml","price":"100","quantity":12}`},
 		{"JSON でない", `barcode=4900000000115`},
+		{"barcode に数字以外", `{"barcode":"490000000011A","name":"水","price":100,"quantity":12}`},
+		{"barcode が12桁", `{"barcode":"490000000011","name":"水","price":100,"quantity":12}`},
+		{"barcode にマイナス", `{"barcode":"-1234567","name":"水","price":100,"quantity":12}`},
+		{"volume_ml が0", `{"barcode":"4900000000115","name":"水","volume_ml":0,"price":100,"quantity":12}`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := &fakeProductService{}
@@ -316,7 +334,7 @@ func TestCreateForStaff_BadRequest(t *testing.T) {
 			if w.Code != http.StatusBadRequest {
 				t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
 			}
-			if want := `{"error":"barcode and name are required, price and quantity must be 0 or more"}`; w.Body.String() != want {
+			if want := `{"error":"barcode must be 8 or 13 digits, name is required, price and quantity must be 0 or more, volume_ml must be 1 or more"}`; w.Body.String() != want {
 				t.Errorf("body = %s, want %s", w.Body.String(), want)
 			}
 			if svc.called {
@@ -325,3 +343,5 @@ func TestCreateForStaff_BadRequest(t *testing.T) {
 		})
 	}
 }
+
+func intPtr(n int) *int { return &n }

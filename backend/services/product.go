@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"backend/dto/request"
 	"backend/dto/response"
@@ -15,6 +16,9 @@ var ErrProductNotFound = errors.New("product not found")
 
 // ErrProductAlreadyExists は、同じ店舗に同じバーコードの商品がもうあること。controller はこれを 409 にする
 var ErrProductAlreadyExists = errors.New("product already exists")
+
+// ErrInvalidProductName は、商品名が空白だけのこと。controller はこれを 400 にする
+var ErrInvalidProductName = errors.New("name must not be blank")
 
 type ProductService interface {
 	Scan(ctx context.Context, storeID int64, barcode string) (*response.ProductScan, error)
@@ -40,10 +44,11 @@ func (s *productService) Scan(ctx context.Context, storeID int64, barcode string
 		return nil, err
 	}
 	return &response.ProductScan{
-		ID:      product.ID,
-		Name:    product.Name,
-		Price:   product.Price,
-		InStock: product.Quantity >= 1,
+		ID:       product.ID,
+		Name:     product.Name,
+		VolumeML: product.VolumeML,
+		Price:    product.Price,
+		InStock:  product.Quantity >= 1,
 	}, nil
 }
 
@@ -62,12 +67,18 @@ func (s *productService) ListByStore(ctx context.Context, storeID int64) ([]resp
 }
 
 // Create は、スタッフの店舗に商品を登録して、登録した商品を返す。
-// req は controller で binding を通したもの（Price・Quantity は nil でなく、0以上）を受け取る
+// req は controller で binding を通したもの（Price・Quantity は nil でなく、0以上）を受け取る。
+// 名前の前後の空白は取り、空白だけなら ErrInvalidProductName
 func (s *productService) Create(ctx context.Context, storeID int64, req request.CreateProductRequest) (*response.StaffProduct, error) {
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		return nil, ErrInvalidProductName
+	}
 	created, err := s.productRepo.Create(ctx, &models.Product{
 		StoreID:  storeID,
 		Barcode:  req.Barcode,
-		Name:     req.Name,
+		Name:     name,
+		VolumeML: req.VolumeML,
 		Price:    *req.Price,
 		Quantity: *req.Quantity,
 	})
@@ -86,6 +97,7 @@ func toStaffProduct(p *models.Product) response.StaffProduct {
 		ID:       p.ID,
 		Barcode:  p.Barcode,
 		Name:     p.Name,
+		VolumeML: p.VolumeML,
 		Price:    p.Price,
 		Quantity: p.Quantity,
 	}
