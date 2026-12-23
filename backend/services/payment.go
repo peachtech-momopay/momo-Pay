@@ -167,7 +167,7 @@ func (s *paymentService) GetOrder(ctx context.Context, userID, orderID string) (
 // それ以外（payment_failed など）は何もせず nil を返す。
 //
 // エラー：署名が違う → ErrInvalidSignature。DB の失敗はそのまま返す（controller が 500 にして、Stripe が送り直す）。
-// 知らない注文・2回目の通知・在庫不足はエラーにしない（送り直してもらっても結果は変わらないため）
+// 返金の失敗も同じ。知らない注文・2回目の通知・在庫不足（返金できたとき）はエラーにしない（送り直してもらっても結果は変わらないため）
 func (s *paymentService) HandleStripeWebhook(ctx context.Context, payload []byte, signature string) error {
 	// 1. 署名を確かめる。偽物の通知で在庫を減らされないように、ほかの何よりも先にする
 	event, err := webhook.ConstructEvent(payload, signature, s.webhookSecret)
@@ -184,13 +184,14 @@ func (s *paymentService) HandleStripeWebhook(ctx context.Context, payload []byte
 		return fmt.Errorf("parse payment_intent: %w", err)
 	}
 
-	// 3. 在庫を減らして paid にする
+	// 3. 在庫を減らして paid にする（足りなければ返金して refunded にする）
 	return s.confirmPayment(ctx, pi.ID)
 }
 
 // confirmPayment は、PaymentIntent の注文の在庫を減らして paid にする。全部を1つのトランザクションでする。
 // 先に注文の行をロックするので、同じ通知が同時に2回届いても、2通目は paid を見て止まる（在庫は1回分しか減らない）。
-// 在庫が足りなければ何も変えず、pending のままにしてログを出す（返金は BE-9b（#67））
+// 在庫が足りなければ在庫は減らさず、Stripe で返金して refunded にする。
+// 返金に失敗したらエラーを返して取り消す（controller が 500 にして、Stripe が送り直す）
 func (s *paymentService) confirmPayment(ctx context.Context, paymentIntentID string) error {
 	return s.paymentRepo.InTx(ctx, func(tx repositories.PaymentTx) error {
 		// 1. 注文の行をロックする。pending でなければ、もう処理した通知なので何もしない
@@ -214,11 +215,12 @@ func (s *paymentService) confirmPayment(ctx context.Context, paymentIntentID str
 		}
 		for _, it := range items {
 			if it.Stock < it.Quantity {
-				// TODO(BE-9b #67)：ここで Stripe に返金を頼み（冪等キー refund-<注文ID>）、注文を refunded にする。
-				// 返金に失敗したらエラーを返して取り消し、Stripe に送り直してもらう（docs/flow.md の③-4）
-				log.Printf("webhook: 在庫不足のため注文 %s は pending のまま（product_id=%d 在庫%d < 注文%d）。返金は BE-9b",
+				log.Printf("webhook: 在庫不足のため注文 %s を返金する（product_id=%d 在庫%d < 注文%d）",
 					order.ID, it.ProductID, it.Stock, it.Quantity)
-				return nil // 何も変えずに COMMIT する
+				if err := s.gateway.Refund(ctx, order.ID, paymentIntentID); err != nil {
+					return fmt.Errorf("refund order %s: %w", order.ID, err)
+				}
+				return tx.MarkRefunded(ctx, order.ID)
 			}
 		}
 
@@ -235,7 +237,7 @@ func (s *paymentService) confirmPayment(ctx context.Context, paymentIntentID str
 // CancelStaleOrders は、作ってから olderThan より長く pending のままの注文を canceled にし、canceled にした数を返す。
 // 「購入へ進む」のあと支払わずに離れた注文が、pending のまま溜まらないようにする（main.go が定期的に呼ぶ）。
 //   - PaymentIntent がある注文は、先に Stripe で取り消す。払われている途中・払われた後なら取り消さず pending のまま
-//     （在庫不足で止まった注文もここ。返金は BE-9b（#67））
+//     （支払い済みなのに Webhook がまだ届いていない・返金に失敗し続けている注文もここ）
 //   - PaymentIntent が無い注文（Stripe で作れなかった）は、そのまま canceled にする
 //   - 1件が失敗してもログを出して次へ進む。DB から一覧を読めないときだけエラーを返す
 func (s *paymentService) CancelStaleOrders(ctx context.Context, olderThan time.Duration) (int, error) {

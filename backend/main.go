@@ -19,15 +19,19 @@ import (
 func main() {
 	config.LoadEnv()
 
-	// DevAuth（仮の認証）を使っている間の起動時チェック。BE-2 で本物の認証に差し替えたら消す
-	if os.Getenv("APP_ENV") == "production" {
-		log.Fatal("本番では DevAuth を使えません。BE-2 の本物の認証に差し替えてください")
+	// ログインのトークン（Supabase の JWT）を確かめるのに使う。無いと誰も API を呼べないので起動時に止める
+	supabaseURL, err := config.SupabaseURL()
+	if err != nil {
+		log.Fatal(err)
 	}
-	devUserID := os.Getenv("DEV_USER_ID")
-	if devUserID == "" {
-		log.Fatal("DEV_USER_ID が未設定です（supabase/seed.sql の開発用ユーザーの id）")
+	supabaseJWTSecret, err := config.SupabaseJWTSecret()
+	if err != nil {
+		log.Fatal(err)
 	}
-	log.Printf("DevAuth: すべてのリクエストを開発用ユーザー %s（store_id=1）として扱います", devUserID) //nolint:gosec // 起動する人が決める環境変数で、リクエストからは入らない
+	verifier, err := middleware.NewSupabaseVerifier(context.Background(), supabaseURL, supabaseJWTSecret)
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	// POST /checkout で PaymentIntent を作るのに使う。無いと決済できないので起動時に止める
 	stripeSecretKey := os.Getenv("STRIPE_SECRET_KEY")
@@ -72,48 +76,28 @@ func main() {
 	// Stripe の Webhook のようにブラウザ以外から来るリクエストには Origin が無いので、ここでは止まらない
 	corsConfig := cors.DefaultConfig()
 	corsConfig.AllowOrigins = config.AllowedOrigins()
-	corsConfig.AddAllowHeaders("Authorization") // BE-2 でフロントが Supabase のトークンを付けて呼ぶため
+	corsConfig.AddAllowHeaders("Authorization") // フロントが Supabase のトークンを付けて呼ぶため
 	r.Use(cors.New(corsConfig))
 	log.Printf("CORS: 許可するオリジン %v", corsConfig.AllowOrigins)
 
+	userRepo := repositories.NewUserRepository(db)
 	productRepo := repositories.NewProductRepository(db)
-	productService := services.NewProductService(productRepo)
-	productCtrl := controllers.NewProductController(productService)
 
 	paymentRepo := repositories.NewPaymentRepository(db)
 	paymentService := services.NewPaymentService(productRepo, paymentRepo, services.NewStripeGateway(stripeSecretKey), stripeWebhookSecret)
-	paymentCtrl := controllers.NewPaymentController(paymentService)
 
 	// 支払われないまま放置された pending の注文を、定期的に canceled にする（docs/database.md の「注文の状態」）
 	go cancelStaleOrdersLoop(paymentService)
 
-	r.GET("/ping", func(c *gin.Context) {
-		c.JSON(200, gin.H{"message": "pong"})
+	registerRoutes(r, routeDeps{
+		allowedIPs: allowedIPs,
+		verifier:   verifier,
+		users:      userRepo,
+		auth:       controllers.NewAuthController(services.NewAuthService(userRepo)),
+		product:    controllers.NewProductController(services.NewProductService(productRepo)),
+		inventory:  controllers.NewInventoryController(services.NewInventoryService(productRepo)),
+		payment:    controllers.NewPaymentController(paymentService),
 	})
-
-	api := r.Group("/api/v1") // パスはすべて /api/v1 から始める（docs/api.md）
-	{
-		// /webhooks/stripe はログイン不要（Stripe の署名で確かめる）なので、authed の外のここに置く
-		api.POST("/webhooks/stripe", paymentCtrl.StripeWebhook)
-
-		// ログインが必要なルート。ハンドラは middleware.UserID(c)・middleware.StoreID(c) で呼んだ人を取る
-		// IPAllowlist は CORS（r.Use）より後ろなので、403 にも CORS のヘッダーが付く
-		authed := api.Group("")
-		authed.Use(middleware.IPAllowlist(allowedIPs))
-		authed.Use(middleware.DevAuth(devUserID, 1)) // BE-2 で本物の認証に差し替える
-		{
-			authed.GET("/products/scan", productCtrl.Scan)
-			authed.POST("/checkout", paymentCtrl.Checkout)  // role では止めない（スタッフでも通す）
-			authed.GET("/orders/:id", paymentCtrl.GetOrder) // 本人の注文だけを返す（ほかの人の注文は 404）
-
-			// スタッフ用のルート。BE-2 で RequireStaff（スタッフ以外は 403）を付ける
-			staff := authed.Group("/staff")
-			{
-				staff.GET("/products", productCtrl.ListForStaff)
-				staff.POST("/products", productCtrl.CreateForStaff)
-			}
-		}
-	}
 
 	// PORT のポートで待ち受ける（未設定なら 8080）
 	if err := r.Run(":" + config.Port()); err != nil {

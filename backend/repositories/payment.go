@@ -28,6 +28,7 @@ type PaymentTx interface {
 	LockOrderItemStocks(ctx context.Context, orderID string) ([]OrderItemStock, error)
 	DecrementStock(ctx context.Context, productID int64, quantity int) error
 	MarkPaid(ctx context.Context, orderID string) error
+	MarkRefunded(ctx context.Context, orderID string) error
 }
 
 // OrderItemStock は、注文の明細1行と、その商品の今の在庫
@@ -265,6 +266,23 @@ func (t *paymentTx) MarkPaid(ctx context.Context, orderID string) error {
 		 SET status = $2, paid_at = now()
 		 WHERE id = $1`,
 		orderID, models.OrderStatusPaid,
+	)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// MarkRefunded は、注文を refunded にする（在庫が足りず返金したとき）。注文が無ければ ErrNotFound
+func (t *paymentTx) MarkRefunded(ctx context.Context, orderID string) error {
+	tag, err := t.tx.Exec(ctx,
+		`UPDATE public.orders
+		 SET status = $2
+		 WHERE id = $1`,
+		orderID, models.OrderStatusRefunded,
 	)
 	if err != nil {
 		return err

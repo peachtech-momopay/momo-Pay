@@ -13,7 +13,6 @@ import (
 
 	"backend/dto/request"
 	"backend/dto/response"
-	"backend/middleware"
 	"backend/services"
 
 	"github.com/gin-gonic/gin"
@@ -65,11 +64,11 @@ func (f *fakePaymentService) CancelStaleOrders(context.Context, time.Duration) (
 	return 0, nil
 }
 
-// serveCheckout は、DevAuth で開発用ユーザーが呼んだことにして POST /checkout に body を送る
+// serveCheckout は、loginAs で testUserID の人が呼んだことにして POST /checkout に body を送る
 func serveCheckout(svc services.PaymentService, body string) *httptest.ResponseRecorder {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	r.POST("/checkout", middleware.DevAuth(testUserID, 1), NewPaymentController(svc).Checkout)
+	r.POST("/checkout", loginAs(testUserID, 1), NewPaymentController(svc).Checkout)
 
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/checkout", strings.NewReader(body))
@@ -225,11 +224,11 @@ func TestStripeWebhook_BodyTooLarge(t *testing.T) {
 	}
 }
 
-// serveGetOrder は、DevAuth で開発用ユーザーが呼んだことにして GET /orders/{id} を送る
+// serveGetOrder は、loginAs で testUserID の人が呼んだことにして GET /orders/{id} を送る
 func serveGetOrder(svc services.PaymentService, id string) *httptest.ResponseRecorder {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	r.GET("/orders/:id", middleware.DevAuth(testUserID, 1), NewPaymentController(svc).GetOrder)
+	r.GET("/orders/:id", loginAs(testUserID, 1), NewPaymentController(svc).GetOrder)
 
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/orders/"+id, nil))

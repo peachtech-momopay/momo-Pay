@@ -98,3 +98,49 @@ func TestAllowedIPs(t *testing.T) {
 		})
 	}
 }
+
+func TestSupabaseURL(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     string
+		want    string
+		wantErr bool
+	}{
+		{"末尾の / と空白は外す", " https://xxxx.supabase.co/ ", "https://xxxx.supabase.co", false},
+		{"ローカル", "http://127.0.0.1:54321", "http://127.0.0.1:54321", false},
+		{"未設定はエラー", "", "", true},
+		{"https:// が無いのはエラー", "xxxx.supabase.co", "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("SUPABASE_URL", tt.env)
+			got, err := SupabaseURL()
+			if got != tt.want || (err != nil) != tt.wantErr {
+				t.Errorf("got (%q, %v), want (%q, wantErr %v)", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestSupabaseJWTSecret(t *testing.T) {
+	const long = "super-secret-jwt-token-with-at-least-32-characters-long"
+	tests := []struct {
+		name    string
+		env     string
+		want    string
+		wantErr bool
+	}{
+		{"未設定なら空（公開鍵方式だけ）", "", "", false},
+		{"32文字以上なら使う", long, long, false},
+		{"短い値はエラー", "secret", "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("SUPABASE_JWT_SECRET", tt.env)
+			got, err := SupabaseJWTSecret()
+			if got != tt.want || (err != nil) != tt.wantErr {
+				t.Errorf("got (%q, %v), want (%q, wantErr %v)", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}

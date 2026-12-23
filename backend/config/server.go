@@ -1,8 +1,10 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"net/netip"
+	"net/url"
 	"os"
 	"strings"
 )
@@ -73,4 +75,31 @@ func AllowedIPs() ([]netip.Prefix, error) {
 // 未設定なら ""（ヘッダーは信用せず、TCP の接続元の IP を使う）
 func ClientIPHeader() string {
 	return strings.TrimSpace(os.Getenv("CLIENT_IP_HEADER"))
+}
+
+// minJWTSecretLength は SUPABASE_JWT_SECRET の長さの下限（Supabase の JWT Secret は32文字以上）
+const minJWTSecretLength = 32
+
+// SupabaseURL は、Supabase の URL（SUPABASE_URL）を返す。ログインのトークンを確かめる公開鍵を読むのに使う。
+// 末尾の / は外す。未設定・http(s) の URL でないときはエラー（どのトークンも確かめられないので、起動時に止める）
+func SupabaseURL() (string, error) {
+	s := strings.TrimRight(strings.TrimSpace(os.Getenv("SUPABASE_URL")), "/")
+	if s == "" {
+		return "", errors.New("SUPABASE_URL が未設定です（ローカルは http://127.0.0.1:54321）")
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return "", fmt.Errorf("SUPABASE_URL の %q を URL として読めません", s)
+	}
+	return s, nil
+}
+
+// SupabaseJWTSecret は、古い方式（HS256）のトークンを確かめる鍵（SUPABASE_JWT_SECRET）を返す。
+// 未設定なら ""（公開鍵方式だけを使う）。短い値はエラーにする（推測されると誰にでもなりすませるため）
+func SupabaseJWTSecret() (string, error) {
+	s := strings.TrimSpace(os.Getenv("SUPABASE_JWT_SECRET"))
+	if s != "" && len(s) < minJWTSecretLength {
+		return "", fmt.Errorf("SUPABASE_JWT_SECRET が短すぎます（%d文字以上）。公開鍵方式なら空にしてください", minJWTSecretLength)
+	}
+	return s, nil
 }
