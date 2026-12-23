@@ -18,36 +18,35 @@ npx supabase db reset
   - チョコ（30円）：50円未満の確認用
   - パン（在庫1）：在庫不足→返金の確認用
   - グミ（在庫0）：在庫切れの確認用
-- 開発用の固定ユーザー（下で説明します）
 
 自分で作ったユーザーも消えるので、reset したらデモアカウントを作り直してください。
 
+### ログインに要る環境変数
+
+`npx supabase status` で出る値を、それぞれの `.env` に入れます（書き方は `.env.example` にあります）。
+
+| 入れる先 | 変数 | 値 |
+| --- | --- | --- |
+| `frontend/.env` | `VITE_SUPABASE_URL` | API URL（`http://127.0.0.1:54321`） |
+| `frontend/.env` | `VITE_SUPABASE_ANON_KEY` | anon key（Publishable key） |
+| `backend/.env` | `SUPABASE_URL` | API URL（フロントと同じ） |
+
+以前の `backend/.env` にある `DEV_USER_ID`・`JWT_SECRET`・`APP_ENV` は、もう使わないので消してかまいません。
+
 ### デモアカウントを作る
 
-サインアップ画面はまだないので、ログインに使うアカウントは Studio で作ります。
+フロント（http://localhost:5173）を開き、「新規登録」から作ります。パスワードはローカル専用の好きな値にしてください。
 
-1. Studio（http://127.0.0.1:54323）を開き、Authentication → Users → Add user → Create new user を選ぶ
-2. メールに `demo-user@example.com`、パスワードに好きな値（ローカル専用）を入れ、**Auto Confirm User にチェックを入れて**作る
-3. 同じ手順で `demo-staff@example.com` を作る
-4. SQL Editor で次を実行し、demo-staff をスタッフにする
+- 買う人：`demo-user@example.com`。招待コードは空のまま
+- スタッフ：`demo-staff@example.com`。招待コードに `local-dev-code` を入れる
 
-```sql
-update public.profiles
-set role = 'staff', store_id = 1
-where id = (select id from auth.users where email = 'demo-staff@example.com');
-```
-
-profiles の行はユーザーを作ったときに DB のトリガーで自動的にできる（role は user）ので、自分で作る必要はありません。
-Table Editor で profiles を開くと確認できます。
-
-### 開発用の固定ユーザー
-
-`db reset` で、id が `00000000-0000-0000-0000-00000000d001`（`dev-user@example.com`）のユーザーが入ります。
-パスワードがないのでログインには使えません。ログイン機能ができるまで、Go で「ログイン中のユーザー」の代わりに使います（BE-2a）。
+スタッフは商品一覧（`/staff`）、買う人はカート（`/`）に入ります。買い物とスタッフの操作はアカウントを分けています。
 
 ### うまくいかないとき
 
 - Studio でユーザーを削除できない：先に profiles の行を削除してください（profiles はユーザーと一緒に消えない設定にしているため）
+- ログインできるのに、すぐ入口の画面に戻される：Go がトークンを確かめられず 401 を返しています。Go のログの `auth:` の行を見て、`backend/.env` の `SUPABASE_URL` がフロントと同じか確かめてください。`signing method HS256 is invalid` と出ていたら `SUPABASE_JWT_SECRET` も要ります
+- 「アカウントの情報が見つかりません」と出る：`db reset` でユーザーが消えています。ログアウトして、もう一度新規登録してください
 - `db reset` の直後に Authentication の画面がエラーになる：`npx supabase stop` → `npx supabase start` で直ります
 
 ## Stripeのつなげ方

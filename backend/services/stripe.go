@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"github.com/stripe/stripe-go/v87"
 )
@@ -11,6 +13,7 @@ import (
 type PaymentGateway interface {
 	CreatePaymentIntent(ctx context.Context, orderID string, amount int) (*CreatedPaymentIntent, error)
 	CancelAbandonedPaymentIntent(ctx context.Context, paymentIntentID string) (bool, error)
+	Refund(ctx context.Context, orderID, paymentIntentID string) error
 }
 
 // CreatedPaymentIntent は、作った PaymentIntent のうち使う値だけ
@@ -79,4 +82,37 @@ func (g *stripeGateway) CancelAbandonedPaymentIntent(ctx context.Context, paymen
 		return false, err
 	}
 	return true, nil
+}
+
+// Refund は、支払い済みの PaymentIntent を全額返金する。同じ注文で何度呼んでも、返金は1回だけ。
+// すでに返金されていれば nil（返金したあとで DB の COMMIT に失敗し、通知が届き直したとき）
+func (g *stripeGateway) Refund(ctx context.Context, orderID, paymentIntentID string) error {
+	refund, err := g.sc.V1Refunds.Create(ctx, newRefundParams(orderID, paymentIntentID))
+	return refundResult(refund, err)
+}
+
+// newRefundParams は、返金するときに Stripe に送る中身を作る。
+//   - amount を付けないので全額返金になる
+//   - 冪等キーは注文 ID から作る。ランダムにすると、通知が届き直すたびに別の返金になる
+func newRefundParams(orderID, paymentIntentID string) *stripe.RefundCreateParams {
+	params := &stripe.RefundCreateParams{PaymentIntent: stripe.String(paymentIntentID)}
+	params.AddMetadata("order_id", orderID)
+	params.SetIdempotencyKey("refund-" + orderID)
+	return params
+}
+
+// refundResult は、返金できたかを Stripe の返事から決める。
+// 冪等キーは Stripe が24時間ほどで忘れるので、そのあとの再送では「返金済み」のエラーになる。これは成功とみなす
+func refundResult(refund *stripe.Refund, err error) error {
+	var stripeErr *stripe.Error
+	if errors.As(err, &stripeErr) && stripeErr.Code == stripe.ErrorCodeChargeAlreadyRefunded {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if refund.Status == stripe.RefundStatusFailed || refund.Status == stripe.RefundStatusCanceled {
+		return fmt.Errorf("refund %s is %s", refund.ID, refund.Status)
+	}
+	return nil
 }

@@ -25,6 +25,7 @@ type ProductRepository interface {
 	ListByStore(ctx context.Context, storeID int64) ([]models.Product, error)
 	ListByStoreAndIDs(ctx context.Context, storeID int64, ids []int64) ([]models.Product, error)
 	Create(ctx context.Context, p *models.Product) (*models.Product, error)
+	AddStock(ctx context.Context, storeID int64, barcode string, addQuantity int) (*models.Product, error)
 }
 
 type productRepository struct {
@@ -132,4 +133,25 @@ func (r *productRepository) Create(ctx context.Context, p *models.Product) (*mod
 		return nil, err
 	}
 	return &created, nil
+}
+
+// AddStock は、店舗とバーコードが一致する商品の在庫を addQuantity だけ増やし、増やしたあとの商品を返す。
+// 返すのは要る列（id・name・volume_ml・quantity）だけ。無ければ ErrNotFound。
+// 読んでから書き戻さず DB の中で足すのは、同時に在庫を足したり買われたりしても数がずれないようにするため
+func (r *productRepository) AddStock(ctx context.Context, storeID int64, barcode string, addQuantity int) (*models.Product, error) {
+	p := models.Product{StoreID: storeID, Barcode: barcode}
+	err := r.db.QueryRow(ctx,
+		`UPDATE public.products
+		 SET quantity = quantity + $3
+		 WHERE store_id = $1 AND barcode = $2
+		 RETURNING id, name, volume_ml, quantity`,
+		storeID, barcode, addQuantity,
+	).Scan(&p.ID, &p.Name, &p.VolumeML, &p.Quantity)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
 }

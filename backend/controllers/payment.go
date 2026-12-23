@@ -100,7 +100,7 @@ func (ctrl *PaymentController) StripeWebhook(c *gin.Context) {
 		log.Printf("POST /webhooks/stripe: %v", err)
 		c.JSON(http.StatusBadRequest, gin.H{"error": services.ErrInvalidSignature.Error()})
 	default:
-		// DB の失敗など。500 を返すと Stripe が送り直してくれる
+		// DB の失敗・返金の失敗など。500 を返すと Stripe が送り直してくれる
 		log.Printf("POST /webhooks/stripe: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
 	}

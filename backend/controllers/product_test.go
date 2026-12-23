@@ -10,7 +10,6 @@ import (
 
 	"backend/dto/request"
 	"backend/dto/response"
-	"backend/middleware"
 	"backend/services"
 
 	"github.com/gin-gonic/gin"
@@ -144,13 +143,11 @@ func TestScan_BadQuery(t *testing.T) {
 	}
 }
 
-const testUserID = "00000000-0000-0000-0000-00000000d001"
-
-// serveStaffList は、DevAuth で店舗 storeID のスタッフが呼んだことにして GET /staff/products を叩く
+// serveStaffList は、loginAs で店舗 storeID のスタッフが呼んだことにして GET /staff/products を叩く
 func serveStaffList(svc services.ProductService, storeID int64) *httptest.ResponseRecorder {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	r.GET("/staff/products", middleware.DevAuth(testUserID, storeID), NewProductController(svc).ListForStaff)
+	r.GET("/staff/products", loginAs(testUserID, storeID), NewProductController(svc).ListForStaff)
 
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/staff/products", nil))
@@ -205,7 +202,7 @@ func TestListForStaff_UsesStoreFromMiddleware(t *testing.T) {
 	svc := &fakeProductService{list: []response.StaffProduct{}}
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	r.GET("/staff/products", middleware.DevAuth(testUserID, 2), NewProductController(svc).ListForStaff)
+	r.GET("/staff/products", loginAs(testUserID, 2), NewProductController(svc).ListForStaff)
 
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/staff/products?store_id=3", nil))
@@ -215,11 +212,11 @@ func TestListForStaff_UsesStoreFromMiddleware(t *testing.T) {
 	}
 }
 
-// serveStaffCreate は、DevAuth で店舗 storeID のスタッフが呼んだことにして POST /staff/products に body を送る
+// serveStaffCreate は、loginAs で店舗 storeID のスタッフが呼んだことにして POST /staff/products に body を送る
 func serveStaffCreate(svc services.ProductService, storeID int64, body string) *httptest.ResponseRecorder {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	r.POST("/staff/products", middleware.DevAuth(testUserID, storeID), NewProductController(svc).CreateForStaff)
+	r.POST("/staff/products", loginAs(testUserID, storeID), NewProductController(svc).CreateForStaff)
 
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/staff/products", strings.NewReader(body))

@@ -21,6 +21,8 @@ type fakeProductRepo struct {
 
 	gotStoreID int64
 	gotCreate  *models.Product
+
+	gotAddQuantity int
 }
 
 func (f *fakeProductRepo) FindByStoreAndBarcode(context.Context, int64, string) (*models.Product, error) {
@@ -53,6 +55,12 @@ func (f *fakeProductRepo) ListByStoreAndIDs(_ context.Context, storeID int64, id
 
 func (f *fakeProductRepo) Create(_ context.Context, p *models.Product) (*models.Product, error) {
 	f.gotCreate = p
+	return f.product, f.err
+}
+
+func (f *fakeProductRepo) AddStock(_ context.Context, storeID int64, _ string, addQuantity int) (*models.Product, error) {
+	f.gotStoreID = storeID
+	f.gotAddQuantity = addQuantity
 	return f.product, f.err
 }
 

@@ -32,7 +32,7 @@
 ---
 
 ## GET /me
-ログイン中のユーザーの情報。ログイン後の行き先を決めるのに使う（staff → `/staff`、user → `/`）。
+ログイン中のユーザーの情報。ログイン後の行き先を決めるのに使う（staff → `/staff`、user → `/`）。一般ユーザーの `store_id` は `null`。
 
 ```json
 { "user_id": "9572af38-…", "role": "staff", "store_id": 1 }
@@ -74,14 +74,15 @@
 Stripe からの通知専用。中で何をするかは [flow.md の「③ 支払いを確定する」](flow.md#2-決済する)。
 - `Stripe-Signature` ヘッダーで署名を確かめる。失敗したら 400
 - 処理するのは `payment_intent.succeeded` だけ
-- 受け取れたら、処理の結果にかかわらず 200 を返す
+- 在庫不足で返金したとき・知らない注文・2回目の通知も 200 を返す。DB や返金に失敗したときだけ 500 を返し、Stripe に送り直してもらう
 
 ## POST /staff/claim
 ```json
 { "invite_code": "xxxx" }
 ```
 → `{ "role": "staff", "store_id": 1 }`
-- コードが違えば 400
+- コードが違えば 400（ユーザーとしては登録済みのまま）
+- すでにスタッフの人がもう一度送っても、同じ結果を返す
 
 ## GET /staff/products
 ```json
@@ -104,6 +105,6 @@ Stripe からの通知専用。中で何をするかは [flow.md の「③ 支�
 ```json
 { "barcode": "4901234567890", "add_quantity": 6 }
 ```
-→ `{ "id": 1, "name": "お茶 500ml", "quantity": 18 }`
-- `add_quantity` は1以上
+→ `{ "id": 1, "name": "お茶", "volume_ml": 500, "quantity": 18 }`（`quantity` は足したあとの在庫数）
+- `add_quantity` は1以上10000以下（個数の欄にバーコードを入れてしまうようなミスを止めるため、上限がある）
 - 自分の店舗にそのバーコードの商品がなければ 404

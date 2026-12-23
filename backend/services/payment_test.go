@@ -104,6 +104,14 @@ type fakeGateway struct {
 	cancelResult map[string]bool  // CancelAbandonedPaymentIntent で返す。無い id は true
 	cancelErr    map[string]error // CancelAbandonedPaymentIntent で返すエラー
 	gotCancelPI  []string
+
+	refundErr error    // Refund で返すエラー
+	gotRefund []string // Refund に渡された「注文 ID/PaymentIntent の ID」
+}
+
+func (f *fakeGateway) Refund(_ context.Context, orderID, paymentIntentID string) error {
+	f.gotRefund = append(f.gotRefund, orderID+"/"+paymentIntentID)
+	return f.refundErr
 }
 
 func (f *fakeGateway) CancelAbandonedPaymentIntent(_ context.Context, paymentIntentID string) (bool, error) {
@@ -369,6 +377,8 @@ type fakePaymentTx struct {
 	lockErr error              // LockOrderByPaymentIntentID が返すエラー
 	decErr  error              // DecrementStock が返すエラー
 
+	refundedErr error // MarkRefunded が返すエラー
+
 	gotPIID        string
 	decrementCalls int
 }
@@ -407,6 +417,14 @@ func (f *fakePaymentTx) MarkPaid(context.Context, string) error {
 	return nil
 }
 
+func (f *fakePaymentTx) MarkRefunded(context.Context, string) error {
+	if f.refundedErr != nil {
+		return f.refundedErr
+	}
+	f.order.Status = models.OrderStatusRefunded
+	return nil
+}
+
 // newWebhookFakes は、pi_123 の pending の注文（お茶×2・パン×1）と在庫（お茶20・パン1）を用意する
 func newWebhookFakes() (*fakePaymentRepo, *fakePaymentTx) {
 	tx := &fakePaymentTx{
@@ -421,7 +439,11 @@ func newWebhookFakes() (*fakePaymentRepo, *fakePaymentTx) {
 }
 
 func newWebhookService(repo *fakePaymentRepo) PaymentService {
-	return NewPaymentService(&fakeProductRepo{}, repo, &fakeGateway{}, testWebhookSecret)
+	return newWebhookServiceWith(repo, &fakeGateway{})
+}
+
+func newWebhookServiceWith(repo *fakePaymentRepo, gateway PaymentGateway) PaymentService {
+	return NewPaymentService(&fakeProductRepo{}, repo, gateway, testWebhookSecret)
 }
 
 // signedEvent は、Stripe が送ってくる形の通知を作り、secret で署名した Stripe-Signature ヘッダーと一緒に返す
@@ -526,24 +548,57 @@ func TestHandleStripeWebhook_SameEventTwice(t *testing.T) {
 	}
 }
 
-// 在庫が足りない商品が1つでもあれば、どの在庫も減らさず、注文は pending のまま。エラーにはしない
+// 在庫が足りない商品が1つでもあれば、どの在庫も減らさず、返金して refunded にする。
+// 同じ通知がもう一度届いても、refunded を見て止まるので、返金は1回だけ
 func TestHandleStripeWebhook_OutOfStock(t *testing.T) {
 	repo, tx := newWebhookFakes()
 	tx.stocks[4] = 0 // 注文を作ったあとでパンが売り切れた
+	gateway := &fakeGateway{}
+	svc := newWebhookServiceWith(repo, gateway)
 	payload, header := signedEvent(t, "payment_intent.succeeded", "pi_123", testWebhookSecret)
 
-	if err := newWebhookService(repo).HandleStripeWebhook(context.Background(), payload, header); err != nil {
-		t.Fatalf("err = %v, want nil", err)
+	for i := 0; i < 2; i++ {
+		if err := svc.HandleStripeWebhook(context.Background(), payload, header); err != nil {
+			t.Fatalf("%d回目: err = %v, want nil", i+1, err)
+		}
 	}
 	if tx.decrementCalls != 0 {
 		t.Errorf("在庫不足なのに DecrementStock を %d 回呼んだ", tx.decrementCalls)
 	}
-	if want := map[int64]int{1: 20, 4: 0}; !reflect.DeepEqual(tx.stocks, want) {
-		t.Errorf("stocks = %v, want %v", tx.stocks, want)
+	if want := []string{"order-1/pi_123"}; !reflect.DeepEqual(gateway.gotRefund, want) {
+		t.Errorf("返金 = %v, want %v（1回だけ）", gateway.gotRefund, want)
 	}
-	if tx.order.Status != models.OrderStatusPending {
-		t.Errorf("status = %q, want pending", tx.order.Status)
+	if tx.order.Status != models.OrderStatusRefunded {
+		t.Errorf("status = %q, want refunded", tx.order.Status)
 	}
+}
+
+// 返金に失敗したらエラーを返し（Stripe が送り直す）、refunded にはしない。
+// 返金のあとで DB に失敗したときもエラーを返す（送り直されたときの返金は、冪等キーで1回にまとまる）
+func TestHandleStripeWebhook_RefundErrors(t *testing.T) {
+	payload, header := signedEvent(t, "payment_intent.succeeded", "pi_123", testWebhookSecret)
+
+	t.Run("Stripe の返金に失敗", func(t *testing.T) {
+		repo, tx := newWebhookFakes()
+		tx.stocks[4] = 0
+		stripeErr := errors.New("stripe down")
+		err := newWebhookServiceWith(repo, &fakeGateway{refundErr: stripeErr}).HandleStripeWebhook(context.Background(), payload, header)
+		if !errors.Is(err, stripeErr) {
+			t.Errorf("err = %v, want %v", err, stripeErr)
+		}
+		if tx.order.Status != models.OrderStatusPending {
+			t.Errorf("status = %q, want pending", tx.order.Status)
+		}
+	})
+	t.Run("refunded にするところで失敗", func(t *testing.T) {
+		repo, tx := newWebhookFakes()
+		tx.stocks[4] = 0
+		tx.refundedErr = errors.New("connection refused")
+		err := newWebhookServiceWith(repo, &fakeGateway{}).HandleStripeWebhook(context.Background(), payload, header)
+		if !errors.Is(err, tx.refundedErr) {
+			t.Errorf("err = %v, want %v", err, tx.refundedErr)
+		}
+	})
 }
 
 // 知らない PaymentIntent（stripe trigger で作った通知など）は何もせず nil
