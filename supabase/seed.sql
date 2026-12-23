@@ -25,16 +25,3 @@ insert into public.products (store_id, barcode, name, volume_ml, price, quantity
   (1, '4900000000122', 'いろはす',            500, 130, 10),
   (1, '4900000000139', 'いろはす',           1000, 180,  6),
   (1, '4900000000146', 'いろはす',           2000, 250,  4);
-
--- 開発用の固定ユーザー（BE-2a が「ログイン中のユーザー」の代わりに使う。ログインには使わない）
--- profiles の行はトリガー（on_auth_user_created）が自動で作る
--- 下の列が欠けると Studio の Authentication 画面（Auth の API）で一覧が出なくなる・500 になるので省かない
-insert into auth.users (
-  instance_id, id, aud, role, email,
-  confirmation_token, recovery_token, email_change_token_new, email_change,
-  created_at, updated_at
-) values (
-  '00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-00000000d001', 'authenticated', 'authenticated', 'dev-user@example.com',
-  '', '', '', '',
-  now(), now()
-);

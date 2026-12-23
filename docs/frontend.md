@@ -7,6 +7,7 @@
 
 | URL | 画面 | 見られる人 |
 | --- | --- | --- |
+| `/entry` | `features/auth/Entry`（ログイン・新規登録のボタン） | 誰でも |
 | `/login` | `features/auth/LoginForm` | 誰でも |
 | `/signup` | `features/auth/RegisterForm`（招待コードは任意） | 誰でも |
 | `/` | `features/cart/CartPage`（スキャン＋カート） | user |
@@ -17,8 +18,9 @@
 | `/staff/stock` | `features/inventory/StockAdd` | staff |
 
 **ガードの決まり**（`routes/`）
-- `RequireAuth`：ログインしていなければ `/login` へ
+- `RequireAuth`：ログインしていなければ `/entry` へ
 - `RequireRole`：role が違えば戻す。`/staff/*` に staff 以外が来たら `/` へ、`/` と `/orders/*` に staff が来たら `/staff` へ
+- `RequireGuest`：ログイン済みの人が `/entry`・`/login` を開いたら `/` へ
 - ログインしたら、いったん `/` へ移動するだけでよい。staff なら `RequireRole` が `/staff` へ戻す
 - role は `useAuth` が `GET /me` から取る
 
@@ -54,6 +56,8 @@ src/
 ```
 features/
 ├── auth/
+│   ├── AuthPage           3つの画面で共通の枠
+│   ├── Entry
 │   ├── LoginForm
 │   └── RegisterForm
 ├── cart/                  買う人
@@ -78,7 +82,8 @@ features/
 
 | フック | 役目 |
 | --- | --- |
-| useAuth.tsx | ログイン状態と role（`GET /me`）を全画面に配る。画面全体を包む `AuthProvider` も同じファイルにあり、JSX を返すので `.tsx`。招待コードを送ったあとは `refreshMe()` で role を取り直す |
+| useAuth.ts | ログイン状態と role（`GET /me`）を、どの画面からでも使えるようにする。招待コードを送ったあとは `refreshMe()` で role を取り直す |
+| AuthProvider.tsx | useAuth の値を持って配る部品。`main.tsx` で App を包む（ESLint の決まりで、部品とフックは別のファイルにする） |
 | useCart.ts | カートの中身と合計。同じ商品は個数+1、個数の増減・削除。localStorage に保存し、決済が成功したら空にする |
 | usePayment.ts | カートを `/checkout` に送って client_secret を受け取る。完了画面で注文の状態を確かめる |
 | useProducts.ts | 商品の状態 |
@@ -99,4 +104,4 @@ Go や Supabase との通信はすべてここに書く。**画面やフック�
 | paymentService.ts | `/checkout`、注文の状態の取得 |
 | supabaseClient.ts | Supabase の窓口。`createClient` はここで1回だけ |
 
-`supabaseClient` を使ってよいのは `authService`・`apiClient`・`useAuth` だけ。商品や注文のデータは、必ず Go の API を通す。
+`supabaseClient` を使ってよいのは `authService`・`apiClient`・`AuthProvider` だけ。商品や注文のデータは、必ず Go の API を通す。

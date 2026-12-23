@@ -78,6 +78,8 @@ useEffect(() => {
           商品を登録
         </button>
 
+        <button onClick={() => navigate("/staff/stock")}>在庫を追加</button>
+
         <button onClick={() => void fetchProducts()} disabled={loading}>
           {loading ? "読み込み中..." : "再読み込み"}
         </button>
@@ -97,63 +99,76 @@ useEffect(() => {
       )}
 
       {!loading && !error && products.length > 0 && (
-        <table
-          style={{
-            width: "100%",
-            borderCollapse: "collapse",
-            textAlign: "left",
-          }}
-        >
-          <thead>
-            <tr>
-              <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
-                商品ID
-              </th>
-              <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
-                JANコード
-              </th>
-              <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
-                商品名
-              </th>
-              <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
-                容量
-              </th>
-              <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
-                税込価格
-              </th>
-              <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
-                在庫数
-              </th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {products.map((product) => (
-              <tr key={product.id}>
-                <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
-                  {product.id}
-                </td>
-                <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
-                  {product.barcode}
-                </td>
-                <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
-                  {product.name}
-                </td>
-                <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
-                  {product.volume_ml === null
-                    ? "—"
-                    : `${product.volume_ml.toLocaleString("ja-JP")}ml`}
-                </td>
-                <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
-                  {product.price.toLocaleString("ja-JP")}円
-                </td>
-                <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
-                  {product.quantity}個
-                </td>
+        // スマホの幅に入りきらないときは、表だけを横にスクロールできるようにする
+        <div style={{ overflowX: "auto" }}>
+          <table
+            style={{
+              width: "100%",
+              borderCollapse: "collapse",
+              textAlign: "left",
+            }}
+          >
+            <thead>
+              <tr>
+                <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
+                  商品ID
+                </th>
+                <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
+                  JANコード
+                </th>
+                <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
+                  商品名
+                </th>
+                <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
+                  容量
+                </th>
+                <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
+                  税込価格
+                </th>
+                <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
+                  在庫数
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+
+            <tbody>
+              {products.map((product) => (
+                <tr key={product.id}>
+                  <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
+                    {product.id}
+                  </td>
+                  <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
+                    {product.barcode}
+                  </td>
+                  <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
+                    {product.name}
+                  </td>
+                  <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
+                    {product.volume_ml === null
+                      ? "—"
+                      : `${product.volume_ml.toLocaleString("ja-JP")}ml`}
+                  </td>
+                  <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
+                    {product.price.toLocaleString("ja-JP")}円
+                  </td>
+                  {/* 在庫切れは赤くして目立たせる */}
+                  <td
+                    style={{
+                      padding: "12px",
+                      borderBottom: "1px solid #eee",
+                      ...(product.quantity === 0 && {
+                        color: "red",
+                        fontWeight: "bold",
+                      }),
+                    }}
+                  >
+                    {product.quantity}個
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </main>
   );

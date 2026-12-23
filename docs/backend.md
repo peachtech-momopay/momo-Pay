@@ -20,7 +20,8 @@
 
 ```
 backend/
-├── main.go          ルートの登録
+├── main.go          起動（環境変数・DB・CORS など）
+├── routes.go        ルートの登録（どこに認証をかけるか）
 ├── middleware/      受け取る前のチェック（ログイン・スタッフ）
 ├── controllers/     受け取る層
 ├── services/        考える層
@@ -36,9 +37,15 @@ backend/
 ## ミドルウェアとルートの組み方
 `middleware/auth.go` に2つある。
 - **Auth**：Supabase の JWT を確かめて user_id を取り出す。無効なら 401
-- **RequireStaff**：role が staff でなければ 403
+- **RequireStaff**：profiles を読み、role が staff でなければ 403。通したら store_id を取り出す（JWT の中の `role` は "authenticated" で、ももPay の role とは別物）
 
-`main.go` では、ログインが必要なルートだけのグループを作って Auth を付け、スタッフ用のルートにはさらに RequireStaff を付ける。
+ハンドラは `middleware.UserID(c)`・`middleware.StoreID(c)` で受け取る。
+
+JWT の確認は `middleware/token.go`。署名・有効期限・`aud` を見る。
+- 公開鍵方式（ES256・RS256）は、`SUPABASE_URL` の `/auth/v1/.well-known/jwks.json` から公開鍵を読んで確かめる。鍵が入れ替わっても自動で読み直す
+- 古い方式（HS256）は、`SUPABASE_JWT_SECRET` を設定したときだけ通す
+
+`routes.go` では、ログインが必要なルートだけのグループを作って Auth を付け、スタッフ用のルートにはさらに RequireStaff を付ける。
 
 ```
 /api/v1
@@ -63,13 +70,15 @@ backend/
 | --- | --- | --- |
 | `ALLOWED_ORIGINS` | `http://localhost:5173` | ブラウザから API を呼んでよいフロントのオリジン（CORS）。複数はカンマ区切り。`https://` から書き、パスは付けない |
 | `PORT` | `8080` | Go が待ち受けるポート。Render は PORT を自分で設定するので、Render では入れなくてよい |
+| `SUPABASE_URL` | 起動時に止まる | Supabase の URL（`https://xxxx.supabase.co`）。フロントの `VITE_SUPABASE_URL` と同じにする |
+| `SUPABASE_JWT_SECRET` | HS256 のトークンを通さない | 古い方式（HS256）の Supabase のときだけ入れる JWT Secret。32文字以上 |
 | `ALLOWED_IPS` | 制限しない | API を呼んでよい IP（INF-6）。カンマ区切りで、IP（`203.0.113.10`）も CIDR（`203.0.113.0/24`）も書ける。ほかの IP からは 403 |
 | `DATABASE_URL` | 起動時に止まる | Postgres の接続先。クラウドの Supabase は Session pooler（5432番）か直結にする。Transaction pooler（6543番）なら Go が自動で simple protocol（prepared statement を使わない）にする。DSN に `default_query_exec_mode=…` を書けばそちらが優先 |
 | `CLIENT_IP_HEADER` | 接続元の IP を使う | 呼んだ人の本当の IP が入っているヘッダー（Render なら `True-Client-IP` など）。デプロイ先のプロキシが自分で書き込むヘッダーだけを指定する |
 
 CORS は `main.go` で全ルートに付けている（gin-contrib/cors）。
 - 許可していないオリジンからブラウザで呼ぶと 403 になる。フロントを公開したら、その URL を `ALLOWED_ORIGINS` に足す
-- 許可しているヘッダーは `Content-Type` と `Authorization`（BE-2 でトークンを送るため）など
+- 許可しているヘッダーは `Content-Type` と `Authorization`（Supabase のトークンを送るため）など
 - Stripe の Webhook のようにブラウザ以外から来るリクエストには Origin が無いので、CORS では止まらない
 
 IP の制限（INF-6）は `middleware/ipallowlist.go`。`ALLOWED_IPS` を設定したときだけ動く。
@@ -90,7 +99,7 @@ IP の制限（INF-6）は `middleware/ipallowlist.go`。`ALLOWED_IPS` を設定
 | auth.go | `/me`、`/staff/claim` | 招待コードがあるか |
 | product.go | `/products/scan`、`/staff/products` | 価格・在庫が0以上か |
 | payment.go | `/checkout`、`/orders/{id}`、`/webhooks/stripe` | items が1件以上、quantity が1以上か |
-| inventory.go | `/staff/stock` | barcode があるか、足す数が1以上か |
+| inventory.go | `/staff/stock` | barcode があるか、足す数が1以上10000以下か |
 
 **services/**
 - `AuthService`：招待コードの確認（ログインそのものは Supabase Auth）
@@ -99,7 +108,6 @@ IP の制限（INF-6）は `middleware/ipallowlist.go`。`ALLOWED_IPS` を設定
 - `InventoryService`：在庫の追加
 
 **repositories/**
-- `user.go`：profiles
-- `store.go`：stores（招待コードの照合）
+- `user.go`：profiles（招待コードの照合もここ。stores との照合と更新を1つの SQL でする）
 - `product.go`：products（在庫の増減もここ）
 - `payment.go`：orders・order_items
