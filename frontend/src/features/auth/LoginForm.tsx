@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import { Alert, Stack, TextField, Typography } from "@mui/material";
+import { useNavigate } from "react-router-dom";
+import { Alert, Divider, Stack } from "@mui/material";
 import Button from "../../components/Button";
+import Field from "../../components/Field";
 import { AuthFailure, signIn } from "../../services/authService";
 import AuthPage from "./AuthPage";
 
 // ログイン画面（/login）。ログインできたら RequireGuest が / へ送り、staff なら RequireRole が /staff へ送る
 const LoginForm = () => {
+  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -36,31 +38,33 @@ const LoginForm = () => {
 
   return (
     <AuthPage title="ログイン">
-      <Stack component="form" spacing={2} noValidate onSubmit={handleSubmit}>
-        <TextField
+      <Stack component="form" spacing={2.5} noValidate onSubmit={handleSubmit}>
+        <Field
           label="メールアドレス"
+          icon="mail"
+          placeholder="example@email.com"
           type="email"
           autoComplete="email"
-          fullWidth
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={setEmail}
         />
-        <TextField
+        <Field
           label="パスワード"
+          icon="lock"
           type="password"
           autoComplete="current-password"
-          fullWidth
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={setPassword}
         />
         {error && <Alert severity="error">{error}</Alert>}
         <Button type="submit" size="large" fullWidth disabled={submitting}>
           {submitting ? "ログインしています…" : "ログイン"}
         </Button>
       </Stack>
-      <Typography>
-        はじめての方は <Link to="/signup">新規登録</Link>
-      </Typography>
+      <Divider sx={{ color: "text.secondary", fontSize: 14 }}>または</Divider>
+      <Button kind="secondary" size="large" fullWidth onClick={() => navigate("/signup")}>
+        新規登録はこちら
+      </Button>
     </AuthPage>
   );
 };

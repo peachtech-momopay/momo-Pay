@@ -73,7 +73,11 @@ export const useBarcodeScanner = (
           { facingMode: "environment" },
           {
             fps: 10,
-            qrbox: { width: 300, height: 150 },
+            // 映像の幅に合わせる（狭いスマホでも、枠が映像からはみ出さないように）
+            qrbox: (viewWidth, viewHeight) => ({
+              width: Math.min(300, Math.floor(viewWidth * 0.86)),
+              height: Math.min(150, Math.floor(viewHeight * 0.7)),
+            }),
           },
           (decodedText) => {
             if (cancelled || !isValidJan13(decodedText)) return;

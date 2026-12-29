@@ -1,7 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Alert, Snackbar } from "@mui/material";
+import { Alert, Box, Snackbar, Stack } from "@mui/material";
 
+import Button from "../../components/Button";
+import Card from "../../components/Card";
+import Field from "../../components/Field";
+import StaffPage from "../../components/StaffPage";
 import BarcodeReader from "../cart/components/BarcodeReader";
 import { createProduct } from "../../services/productService";
 import { ApiError } from "../../services/apiClient";
@@ -153,126 +157,104 @@ const ProductRegister = () => {
   };
 
   return (
-    <main style={{ maxWidth: "600px", margin: "40px auto", padding: "20px" }}>
-      <h1>商品登録</h1>
+    <StaffPage
+      title="商品登録"
+      description="新しい商品と、最初の在庫数を登録します。"
+      narrow
+    >
+      <Card>
+        <Stack component="form" spacing={2.5} noValidate onSubmit={handleSubmit}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: "flex-end" }}>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Field
+                label="バーコード"
+                value={barcode}
+                onChange={setBarcode}
+                placeholder="13桁か8桁の数字"
+                required
+                htmlInput={{ inputMode: "numeric" }}
+              />
+            </Box>
+            <Box sx={{ pb: 0.75 }}>
+              <Button
+                kind="secondary"
+                icon="scan"
+                disabled={submitting}
+                onClick={() => setScannerOpen(!scannerOpen)}
+              >
+                {scannerOpen ? "閉じる" : "スキャン"}
+              </Button>
+            </Box>
+          </Stack>
 
-      <form onSubmit={handleSubmit}>
-        {/* バーコード */}
-        <div style={{ marginBottom: "20px" }}>
-          <label htmlFor="barcode">バーコード</label>
-
-          <div style={{ display: "flex", gap: "8px" }}>
-            <input
-              id="barcode"
-              type="text"
-              value={barcode}
-              onChange={(event) => setBarcode(event.target.value)}
-              placeholder="バーコードを入力"
-              required
-              style={{ flex: 1, padding: "8px" }}
-            />
-
-            <button
-              type="button"
-              onClick={() => setScannerOpen(!scannerOpen)}
-              disabled={submitting}
-            >
-              {scannerOpen ? "読み取りを閉じる" : "スキャン"}
-            </button>
-          </div>
-        </div>
-
-        {/* バーコード読み取り */}
-        {scannerOpen && (
-          <div style={{ marginBottom: "20px" }}>
+          {scannerOpen && (
             <BarcodeReader
               onScan={(code) => {
                 setBarcode(code);
                 setScannerOpen(false);
               }}
             />
-          </div>
-        )}
+          )}
 
-        {/* 商品名 */}
-        <div style={{ marginBottom: "20px" }}>
-          <label htmlFor="name">商品名</label>
-          <input
-            id="name"
-            type="text"
+          <Field
+            label="商品名"
             value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="例：いろはす（容量は下の欄に入れる）"
+            onChange={setName}
+            placeholder="例：いろはす"
             required
-            style={{ display: "block", width: "100%", padding: "8px" }}
           />
-        </div>
 
-        {/* 容量（シリーズ商品は、名前を同じにして容量で分ける） */}
-        <div style={{ marginBottom: "20px" }}>
-          <label htmlFor="volume">容量（ml・任意）</label>
-          <input
-            id="volume"
+          {/* シリーズ商品は、名前を同じにして容量で分ける */}
+          <Field
+            label="容量（任意）"
             type="number"
-            min="1"
-            step="1"
+            unit="ml"
             value={volume}
-            onChange={(event) => setVolume(event.target.value)}
-            placeholder="例：500（容量で分かれない商品は空のまま）"
-            style={{ display: "block", width: "100%", padding: "8px" }}
+            onChange={setVolume}
+            placeholder="例：500"
+            helperText="容量で分かれない商品は、空のままにしてください"
+            htmlInput={{ min: 1, step: 1, inputMode: "numeric" }}
           />
-        </div>
 
-        {/* 税込価格 */}
-        <div style={{ marginBottom: "20px" }}>
-          <label htmlFor="price">税込価格（円）</label>
-          <input
-            id="price"
+          <Field
+            label="税込価格"
             type="number"
-            min="0"
+            unit="円"
             value={price}
-            onChange={(event) => setPrice(event.target.value)}
+            onChange={setPrice}
             placeholder="例：150"
             required
-            style={{ display: "block", width: "100%", padding: "8px" }}
+            htmlInput={{ min: 0, inputMode: "numeric" }}
           />
-        </div>
 
-        {/* 初期在庫数 */}
-        <div style={{ marginBottom: "20px" }}>
-          <label htmlFor="quantity">初期在庫数</label>
-          <input
-            id="quantity"
+          <Field
+            label="初期在庫数"
             type="number"
-            min="0"
+            unit="個"
             value={quantity}
-            onChange={(event) => setQuantity(event.target.value)}
+            onChange={setQuantity}
             placeholder="例：12"
             required
-            style={{ display: "block", width: "100%", padding: "8px" }}
+            htmlInput={{ min: 0, inputMode: "numeric" }}
           />
-        </div>
 
-        <button type="submit" disabled={submitting}>
-          {submitting ? "登録中..." : "商品を登録"}
-        </button>
-      </form>
+          <Button type="submit" size="large" fullWidth disabled={submitting}>
+            {submitting ? "登録しています…" : "商品を登録"}
+          </Button>
+        </Stack>
+      </Card>
 
-      {/* Toast */}
-<Snackbar
-  open={toast !== null}
-  autoHideDuration={1500}
-  onClose={handleToastClose}
-  anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
->
-  <Alert
-    severity={toast?.severity ?? "success"}
-    variant="filled"
-  >
-    {toast?.message ?? ""}
-  </Alert>
-</Snackbar>
-    </main>
+      <Snackbar
+        open={toast !== null}
+        autoHideDuration={1500}
+        onClose={handleToastClose}
+        anchorOrigin={{ vertical: "top", horizontal: "center" }}
+      >
+        <Alert severity={toast?.severity ?? "success"} sx={{ width: "100%" }}>
+          {toast?.message ?? ""}
+        </Alert>
+      </Snackbar>
+    </StaffPage>
   );
 };
 

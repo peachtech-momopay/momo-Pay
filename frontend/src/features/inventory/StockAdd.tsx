@@ -1,7 +1,9 @@
 import { useRef, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
-import { Box, Stack, TextField, Typography } from "@mui/material";
+import { Stack, Typography } from "@mui/material";
 import Button from "../../components/Button";
+import Card from "../../components/Card";
+import Field from "../../components/Field";
+import StaffPage from "../../components/StaffPage";
 import Toast from "../../components/Toast";
 import { MAX_ADD_QUANTITY } from "../../constants";
 import { useAuth } from "../../hooks/useAuth";
@@ -24,7 +26,6 @@ const NETWORK_ERROR_MESSAGE = "通信に失敗しました。もう一度お試�
 
 // 在庫追加（/staff/stock）。バーコードを読む → 商品名を確かめて足す数を入れる → 送ったらまた読み取りに戻る
 const StockAdd = () => {
-  const navigate = useNavigate();
   const { storeId } = useAuth();
   // 読み取った商品。null の間は読み取り待ち
   const [target, setTarget] = useState<{ barcode: string; label: string } | null>(null);
@@ -88,46 +89,35 @@ const StockAdd = () => {
   };
 
   return (
-    <Box
-      sx={{
-        width: "100%",
-        maxWidth: 480,
-        mx: "auto",
-        px: 2,
-        py: 2,
-        boxSizing: "border-box",
-      }}
+    <StaffPage
+      title="在庫追加"
+      description="商品のバーコードを読み取って、足す数を入れます。"
+      narrow
     >
-      <Stack spacing={2}>
-        <Typography component="h1" sx={{ fontSize: 24, fontWeight: "bold" }}>
-          在庫追加
-        </Typography>
-
+      <Card>
         {target === null ? (
-          <>
+          <Stack spacing={2}>
             <BarcodeReader onScan={(code) => void handleScan(code)} />
             <BarcodeInput
               submitLabel="調べる"
               onSubmit={(code) => void handleScan(code)}
             />
-          </>
+          </Stack>
         ) : (
           <Stack component="form" spacing={2} noValidate onSubmit={handleSubmit}>
-            <Typography sx={{ fontSize: 20, fontWeight: "bold" }}>
+            <Typography component="h2" sx={{ fontSize: 20, fontWeight: 700 }}>
               {target.label}
             </Typography>
-            <TextField
+            <Field
               label="足す数"
               type="number"
+              unit="個"
               autoFocus
-              fullWidth
               value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
+              onChange={setQuantity}
               error={quantityError !== null}
               helperText={quantityError}
-              slotProps={{
-                htmlInput: { min: 1, max: MAX_ADD_QUANTITY, step: 1, inputMode: "numeric" },
-              }}
+              htmlInput={{ min: 1, max: MAX_ADD_QUANTITY, step: 1, inputMode: "numeric" }}
             />
             <Button type="submit" size="large" fullWidth disabled={submitting}>
               {submitting ? "追加しています…" : "在庫に足す"}
@@ -142,21 +132,12 @@ const StockAdd = () => {
             </Button>
           </Stack>
         )}
-
-        <Button
-          kind="secondary"
-          fullWidth
-          disabled={submitting}
-          onClick={() => navigate("/staff")}
-        >
-          商品一覧へ
-        </Button>
-      </Stack>
+      </Card>
 
       {toast && (
         <Toast key={toast.id} message={toast.message} severity={toast.severity} />
       )}
-    </Box>
+    </StaffPage>
   );
 };
 

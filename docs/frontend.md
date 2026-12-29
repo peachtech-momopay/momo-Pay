@@ -29,7 +29,8 @@
 ```
 src/
 ├── main.tsx       Vite の入口。App を出すだけ
-├── App.tsx        URL と画面の対応（React Router）。Header もここで付ける
+├── App.tsx        URL と画面の対応（React Router）
+├── theme.ts       MUI の部品の色と角丸。画面全体の色は index.css の :root
 ├── routes/        ログイン・role のガード
 ├── components/    どの機能でも使う UI 部品
 ├── features/      機能ごとの画面
@@ -42,10 +43,17 @@ src/
 
 | 部品 | 役目 |
 | --- | --- |
-| Button | ボタン（色・サイズの種類を持つ） |
+| Button | ボタン（色・サイズの種類を持つ。`icon` で左にアイコンを付ける） |
+| Field | 名前を上に置いた入力欄（アイコン・単位・パスワードの表示切り替え） |
+| Card | 白い角丸の枠。画面の中身はこの上に置く |
+| Icon | 線のアイコン。増やすときは `Icon.tsx` の `paths` に足す |
+| Logo | 桃と「ももPay」のロゴ |
+| Layout | ログイン中の画面の枠。Header と、スタッフなら StaffNav を付ける |
+| StaffNav | スタッフの画面の切り替え（スマホは下部、PC は左） |
+| StaffPage | スタッフの各画面の見出し・説明・ボタン |
 | Input | 入力欄 |
 | Modal | 画面の上に重ねる枠 |
-| Header | 上部のナビ。ログアウトもここ |
+| Header | 上部のロゴとログアウト |
 | Footer | 下部のナビ |
 | LoadingSpinner | 通信中の表示 |
 | Toast | 数秒出る通知（「商品を登録しました」「エラーが発生しました」など） |
@@ -73,6 +81,7 @@ features/
 │   └── ProductRegister    バーコード・商品名・価格・最初の在庫
 └── inventory/             スタッフ
     ├── components/
+    │   ├── StockSummary   登録数・在庫あり・在庫わずか・在庫切れの件数
     │   └── StockTable     名前・価格・在庫数の表
     ├── StockManagement    商品一覧。登録と在庫追加への入口
     └── StockAdd           スキャンして足す数を入れる

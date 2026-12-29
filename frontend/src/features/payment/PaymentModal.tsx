@@ -50,13 +50,30 @@ const PaymentModal = (props: PaymentModalProps) => {
   };
 
   return (
-    <Dialog open onClose={handleClose} fullWidth maxWidth="xs">
-      <DialogTitle sx={{ fontWeight: "bold" }}>お支払い</DialogTitle>
+    <Dialog
+      open
+      onClose={handleClose}
+      fullWidth
+      maxWidth="xs"
+      // 狭い画面では左右の余白を減らし、カードの入力欄を広く使う
+      slotProps={{ paper: { sx: { borderRadius: "16px", m: 2, width: "calc(100% - 32px)" } } }}
+    >
+      <DialogTitle sx={{ fontWeight: 700, textAlign: "center" }}>お支払い</DialogTitle>
       <DialogContent>
         <Stack spacing={2}>
-          <Stack direction="row" sx={{ justifyContent: "space-between" }}>
-            <Typography>合計</Typography>
-            <Typography sx={{ fontWeight: "bold", fontSize: 20 }}>
+          <Stack
+            direction="row"
+            sx={{
+              alignItems: "center",
+              justifyContent: "space-between",
+              px: 2,
+              py: 1.5,
+              borderRadius: "12px",
+              bgcolor: "var(--pink-soft)",
+            }}
+          >
+            <Typography sx={{ fontWeight: 700 }}>合計（税込）</Typography>
+            <Typography sx={{ fontWeight: 700, fontSize: 26, color: "primary.dark" }}>
               {formatYen(props.totalAmount)}
             </Typography>
           </Stack>
@@ -66,9 +83,9 @@ const PaymentModal = (props: PaymentModalProps) => {
               <Box sx={{ fontWeight: "bold" }}>テスト用カード</Box>
               <Box
                 sx={{
-                  fontSize: 18,
+                  fontSize: 17,
                   fontWeight: "bold",
-                  letterSpacing: 1,
+                  letterSpacing: 0.5,
                   whiteSpace: "nowrap",
                 }}
               >
@@ -90,11 +107,12 @@ const PaymentModal = (props: PaymentModalProps) => {
               options={{
                 clientSecret: props.clientSecret,
                 locale: "ja",
-                appearance: { variables: { colorPrimary: "#ff69b4" } },
+                appearance: { variables: { colorPrimary: "#ec4882", borderRadius: "10px" } },
               }}
             >
               <PayForm
                 orderId={props.orderId}
+                totalAmount={props.totalAmount}
                 processing={processing}
                 setProcessing={setProcessing}
                 onCancel={handleClose}
@@ -119,6 +137,7 @@ const PaymentModal = (props: PaymentModalProps) => {
 
 type PayFormProps = {
   orderId: string;
+  totalAmount: number;
   processing: boolean;
   setProcessing: (processing: boolean) => void;
   onCancel: () => void;
@@ -185,7 +204,7 @@ function PayForm(props: PayFormProps) {
         disabled={!stripe || !elements || !ready || props.processing}
         onClick={() => void handlePay()}
       >
-        {props.processing ? "支払っています…" : "支払う"}
+        {props.processing ? "支払っています…" : `${formatYen(props.totalAmount)} を支払う`}
       </Button>
       <Button
         kind="secondary"

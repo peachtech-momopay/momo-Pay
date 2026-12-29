@@ -1,8 +1,10 @@
+import { CircularProgress, Stack } from "@mui/material";
 
-
-const LoadingSpinner= () => {
+const LoadingSpinner = () => {
   return (
-    <div>Loading...</div>   
+    <Stack sx={{ alignItems: "center", py: 8 }}>
+      <CircularProgress aria-label="読み込んでいます" />
+    </Stack>
   );
 };
 

@@ -1,5 +1,6 @@
-import { Divider, Stack, Typography } from "@mui/material";
+import { Box, Divider, Stack, Typography } from "@mui/material";
 import type { CartItem } from "../../../types";
+import Icon from "../../../components/Icon";
 import { formatYen } from "../../../utils/formatYen";
 import ProductCard from "./ProductCard";
 
@@ -16,15 +17,21 @@ type ProductListProps = {
 const ProductList = (props: ProductListProps) => {
   if (props.items.length === 0) {
     return (
-      <Typography sx={{ py: 4, color: "text.secondary" }}>
-        カートは空です。商品のバーコードを読み取ってください
-      </Typography>
+      <Stack spacing={1} sx={{ alignItems: "center", py: 3, textAlign: "center" }}>
+        <Box sx={{ color: "primary.main" }}>
+          <Icon name="cart" size={40} />
+        </Box>
+        <Typography sx={{ fontWeight: 700 }}>カートは空です</Typography>
+        <Typography sx={{ fontSize: 14, color: "text.secondary" }}>
+          読み取った商品がここに入ります
+        </Typography>
+      </Stack>
     );
   }
 
   return (
-    <Stack spacing={1.5}>
-      <Stack divider={<Divider />} spacing={1.5}>
+    <Stack spacing={2}>
+      <Stack divider={<Divider />} spacing={2}>
         {props.items.map((item) => (
           <ProductCard
             key={item.id}
@@ -36,9 +43,9 @@ const ProductList = (props: ProductListProps) => {
         ))}
       </Stack>
       <Divider />
-      <Stack direction="row" sx={{ justifyContent: "space-between", px: 0.5 }}>
-        <Typography sx={{ fontWeight: "bold" }}>合計</Typography>
-        <Typography sx={{ fontWeight: "bold", fontSize: 20 }}>
+      <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}>
+        <Typography sx={{ fontWeight: "bold" }}>合計（税込）</Typography>
+        <Typography sx={{ fontWeight: 700, fontSize: 28, color: "primary.dark" }}>
           {formatYen(props.totalPrice)}
         </Typography>
       </Stack>
