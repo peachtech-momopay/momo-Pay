@@ -1,10 +1,26 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Alert, InputAdornment, MenuItem, Stack, TextField, Typography } from "@mui/material";
 
 import { listStaffProducts } from "../../services/productService";
 import { ApiError } from "../../services/apiClient";
 import type { StaffProduct } from "../../types";
+import { productLabel } from "../../utils/productLabel";
+import {
+  STOCK_STATUSES,
+  stockStatus,
+  stockStatusLabel,
+  type StockStatus,
+} from "../../utils/stockStatus";
+import Button from "../../components/Button";
+import Card from "../../components/Card";
+import Icon from "../../components/Icon";
+import LoadingSpinner from "../../components/LoadingSpinner";
+import StaffPage from "../../components/StaffPage";
+import StockSummary from "./components/StockSummary";
+import StockTable from "./components/StockTable";
+
+type StockFilter = "all" | StockStatus;
 
 const StockManagement = () => {
   const navigate = useNavigate();
@@ -12,6 +28,8 @@ const StockManagement = () => {
   const [products, setProducts] = useState<StaffProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<StockFilter>("all");
 
   // 商品一覧を取得
   const fetchProducts = useCallback(async (showLoading = true) => {
@@ -69,108 +87,109 @@ useEffect(() => {
   };
 }, []);
 
+  const keyword = search.trim().toLowerCase();
+  const shown = products.filter(
+    (p) =>
+      (filter === "all" || stockStatus(p.quantity) === filter) &&
+      (productLabel(p).toLowerCase().includes(keyword) || p.barcode.includes(keyword)),
+  );
+
   return (
-    <main style={{ maxWidth: "1000px", margin: "40px auto", padding: "20px" }}>
-      <h1>商品一覧</h1>
-
-      <div style={{ display: "flex", gap: "10px", marginBottom: "20px" }}>
-        <button onClick={() => navigate("/staff/products/new")}>
-          商品を登録
-        </button>
-
-        <button onClick={() => navigate("/staff/stock")}>在庫を追加</button>
-
-        <button onClick={() => void fetchProducts()} disabled={loading}>
-          {loading ? "読み込み中..." : "再読み込み"}
-        </button>
-      </div>
-
-      {loading && <p>商品一覧を読み込んでいます...</p>}
+    <StaffPage
+      title="商品一覧"
+      description="登録した商品と、今の在庫数を確認できます。"
+      actions={
+        <>
+          <Button
+            kind="secondary"
+            icon="refresh"
+            disabled={loading}
+            onClick={() => void fetchProducts()}
+          >
+            再読み込み
+          </Button>
+          <Button icon="plus" onClick={() => navigate("/staff/products/new")}>
+            商品を登録
+          </Button>
+        </>
+      }
+    >
+      {loading && <LoadingSpinner />}
 
       {!loading && error && (
-        <div>
-          <p style={{ color: "red" }}>{error}</p>
-          <button onClick={() => void fetchProducts()}>再試行</button>
-        </div>
+        <Card>
+          <Stack spacing={2} sx={{ alignItems: "flex-start" }}>
+            <Alert severity="error" sx={{ width: "100%", boxSizing: "border-box" }}>
+              {error}
+            </Alert>
+            <Button kind="secondary" onClick={() => void fetchProducts()}>
+              もう一度試す
+            </Button>
+          </Stack>
+        </Card>
       )}
 
       {!loading && !error && products.length === 0 && (
-        <p>登録されている商品はありません。</p>
+        <Card>
+          <Typography sx={{ py: 4, textAlign: "center" }}>
+            登録されている商品はありません
+          </Typography>
+        </Card>
       )}
 
       {!loading && !error && products.length > 0 && (
-        // スマホの幅に入りきらないときは、表だけを横にスクロールできるようにする
-        <div style={{ overflowX: "auto" }}>
-          <table
-            style={{
-              width: "100%",
-              borderCollapse: "collapse",
-              textAlign: "left",
-            }}
-          >
-            <thead>
-              <tr>
-                <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
-                  商品ID
-                </th>
-                <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
-                  JANコード
-                </th>
-                <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
-                  商品名
-                </th>
-                <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
-                  容量
-                </th>
-                <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
-                  税込価格
-                </th>
-                <th style={{ padding: "12px", borderBottom: "1px solid #ccc" }}>
-                  在庫数
-                </th>
-              </tr>
-            </thead>
+        <>
+          <StockSummary products={products} />
 
-            <tbody>
-              {products.map((product) => (
-                <tr key={product.id}>
-                  <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
-                    {product.id}
-                  </td>
-                  <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
-                    {product.barcode}
-                  </td>
-                  <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
-                    {product.name}
-                  </td>
-                  <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
-                    {product.volume_ml === null
-                      ? "—"
-                      : `${product.volume_ml.toLocaleString("ja-JP")}ml`}
-                  </td>
-                  <td style={{ padding: "12px", borderBottom: "1px solid #eee" }}>
-                    {product.price.toLocaleString("ja-JP")}円
-                  </td>
-                  {/* 在庫切れは赤くして目立たせる */}
-                  <td
-                    style={{
-                      padding: "12px",
-                      borderBottom: "1px solid #eee",
-                      ...(product.quantity === 0 && {
-                        color: "red",
-                        fontWeight: "bold",
-                      }),
-                    }}
-                  >
-                    {product.quantity}個
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+          <Card>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+              <TextField
+                size="small"
+                fullWidth
+                placeholder="商品名・バーコードで検索"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                slotProps={{
+                  htmlInput: { "aria-label": "商品名・バーコードで検索" },
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <Icon name="search" />
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+              />
+              <TextField
+                select
+                size="small"
+                label="在庫状況"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value as StockFilter)}
+                sx={{ minWidth: 160 }}
+              >
+                <MenuItem value="all">すべて</MenuItem>
+                {STOCK_STATUSES.map((status) => (
+                  <MenuItem key={status} value={status}>
+                    {stockStatusLabel[status]}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Stack>
+          </Card>
+
+          <Card>
+            {shown.length === 0 ? (
+              <Typography sx={{ py: 4, textAlign: "center" }}>
+                条件に合う商品はありません
+              </Typography>
+            ) : (
+              <StockTable products={shown} />
+            )}
+          </Card>
+        </>
       )}
-    </main>
+    </StaffPage>
   );
 };
 

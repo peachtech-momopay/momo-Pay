@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Alert, Box, Stack, Typography } from "@mui/material";
 import Button from "../../components/Button";
+import Card from "../../components/Card";
 import Toast from "../../components/Toast";
 import { MIN_CHARGE_AMOUNT, STORE_ID } from "../../constants";
 import { useCart } from "../../hooks/useCart";
@@ -20,7 +21,8 @@ const pageSx = {
   maxWidth: 480,
   mx: "auto",
   px: 2,
-  py: 2,
+  pt: 0.5,
+  pb: 4,
   boxSizing: "border-box",
 } as const;
 
@@ -32,7 +34,7 @@ type ToastState = {
 
 // カート画面（/）。スキャン → 商品取得 → カートに追加、を1画面でする（docs/flow.md の 1.）
 const CartPage = () => {
-  const { cart, addCart, removeCart, deleteCart, totalPrice } = useCart();
+  const { cart, addCart, removeCart, deleteCart, totalPrice, totalQuantity } = useCart();
   const payment = usePayment();
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastIdRef = useRef(0);
@@ -82,26 +84,35 @@ const CartPage = () => {
   return (
     <Box sx={pageSx}>
       <Stack spacing={2}>
-        <Typography component="h1" sx={{ fontSize: 24, fontWeight: "bold" }}>
-          ももPay
-        </Typography>
+        <Card>
+          <Stack spacing={2}>
+            <BarcodeReader onScan={handleScan} />
+            <BarcodeInput onSubmit={handleScan} />
+          </Stack>
+        </Card>
 
-        <BarcodeReader onScan={handleScan} />
-        <BarcodeInput onSubmit={handleScan} />
-
-        <Typography
-          component="h2"
-          sx={{ fontSize: 18, fontWeight: "bold", textAlign: "left" }}
-        >
-          カート
-        </Typography>
-        <ProductList
-          items={cart}
-          totalPrice={totalPrice}
-          onIncrease={addCart}
-          onDecrease={removeCart}
-          onRemove={deleteCart}
-        />
+        <Card>
+          <Stack
+            direction="row"
+            sx={{ mb: 2, alignItems: "baseline", justifyContent: "space-between" }}
+          >
+            <Typography component="h1" sx={{ fontSize: 18, fontWeight: 700 }}>
+              カート
+            </Typography>
+            {!isEmpty && (
+              <Typography sx={{ fontSize: 14, color: "text.secondary" }}>
+                {totalQuantity}点
+              </Typography>
+            )}
+          </Stack>
+          <ProductList
+            items={cart}
+            totalPrice={totalPrice}
+            onIncrease={addCart}
+            onDecrease={removeCart}
+            onRemove={deleteCart}
+          />
+        </Card>
 
         {isBelowMinimum && (
           <Alert severity="info">

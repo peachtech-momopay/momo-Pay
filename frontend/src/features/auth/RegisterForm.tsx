@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
-import { Alert, Stack, TextField, Typography } from "@mui/material";
+import { Navigate, useNavigate } from "react-router-dom";
+import { Alert, Divider, Stack } from "@mui/material";
 import Button from "../../components/Button";
+import Field from "../../components/Field";
 import LoadingSpinner from "../../components/LoadingSpinner";
 import { useAuth } from "../../hooks/useAuth";
 import { ApiError } from "../../services/apiClient";
@@ -101,16 +102,16 @@ const RegisterForm = () => {
         </Alert>
         <Stack
           component="form"
-          spacing={2}
+          spacing={2.5}
           noValidate
           onSubmit={handleRetryClaim}
         >
-          <TextField
+          <Field
             label="招待コード"
+            icon="ticket"
             autoComplete="off"
-            fullWidth
             value={inviteCode}
-            onChange={(e) => setInviteCode(e.target.value)}
+            onChange={setInviteCode}
           />
           {error && <Alert severity="error">{error}</Alert>}
           <Button
@@ -140,48 +141,50 @@ const RegisterForm = () => {
 
   return (
     <AuthPage title="新規登録">
-      <Stack component="form" spacing={2} noValidate onSubmit={handleSubmit}>
-        <TextField
+      <Stack component="form" spacing={2.5} noValidate onSubmit={handleSubmit}>
+        <Field
           label="メールアドレス"
+          icon="mail"
+          placeholder="example@email.com"
           type="email"
           autoComplete="email"
-          fullWidth
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={setEmail}
         />
-        <TextField
+        <Field
           label="パスワード"
+          icon="lock"
           type="password"
           autoComplete="new-password"
           helperText={`${MIN_PASSWORD_LENGTH}文字以上`}
-          fullWidth
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={setPassword}
         />
-        <TextField
+        <Field
           label="パスワード（確認）"
+          icon="lock"
           type="password"
           autoComplete="new-password"
-          fullWidth
           value={passwordConfirm}
-          onChange={(e) => setPasswordConfirm(e.target.value)}
+          onChange={setPasswordConfirm}
         />
-        <TextField
+        <Field
           label="招待コード（任意）"
+          icon="ticket"
           autoComplete="off"
           helperText="スタッフの方だけ入れてください"
-          fullWidth
           value={inviteCode}
-          onChange={(e) => setInviteCode(e.target.value)}
+          onChange={setInviteCode}
         />
         {error && <Alert severity="error">{error}</Alert>}
         <Button type="submit" size="large" fullWidth disabled={submitting}>
           {submitting ? "登録しています…" : "登録する"}
         </Button>
       </Stack>
-      <Typography>
-        登録済みの方は <Link to="/login">ログイン</Link>
-      </Typography>
+      <Divider sx={{ color: "text.secondary", fontSize: 14 }}>または</Divider>
+      <Button kind="secondary" size="large" fullWidth onClick={() => navigate("/login")}>
+        登録済みの方はログイン
+      </Button>
     </AuthPage>
   );
 };

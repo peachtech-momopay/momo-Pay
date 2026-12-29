@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { Box, Stack, TextField } from "@mui/material";
+import { useId, useState, type FormEvent } from "react";
+import { Box, Stack, TextField, Typography } from "@mui/material";
 import Button from "../../../components/Button";
 
 type BarcodeInputProps = {
@@ -13,6 +13,7 @@ export default function BarcodeInput({
   onSubmit,
   submitLabel = "追加",
 }: BarcodeInputProps) {
+  const id = useId();
   const [value, setValue] = useState("");
   const barcode = value.trim();
   const isValid = /^(\d{8}|\d{13})$/.test(barcode); // JAN は13桁か、短い8桁
@@ -31,11 +32,19 @@ export default function BarcodeInput({
 
   return (
     <Box component="form" onSubmit={handleSubmit} noValidate>
+      <Typography
+        component="label"
+        htmlFor={id}
+        sx={{ display: "block", mb: 0.75, fontSize: 13, color: "text.secondary" }}
+      >
+        読めないときは、数字を入れてください
+      </Typography>
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
         <TextField
           size="small"
           fullWidth
-          label="読めないときはバーコードの数字（13桁か8桁）"
+          id={id}
+          placeholder="13桁か8桁の数字"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           slotProps={{ htmlInput: { inputMode: "numeric", maxLength: 13 } }}

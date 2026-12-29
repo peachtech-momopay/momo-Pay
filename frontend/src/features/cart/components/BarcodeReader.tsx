@@ -1,3 +1,4 @@
+import { Alert, Box, Stack, Typography } from "@mui/material";
 import { useBarcodeScanner } from "../../../hooks/useBarcodeScanner";
 
 type BarcodeReaderProps = {
@@ -7,20 +8,34 @@ type BarcodeReaderProps = {
 export default function BarcodeReader({ onScan }: BarcodeReaderProps) {
   const { scanResult, error } = useBarcodeScanner(onScan);
 
-
   return (
-    <div style={{ textAlign: "center" }}>
-      <h2>JANコードを読み取ってください</h2>
-      <div id="reader" style={{ width: "350px", margin: "0 auto" }} />
+    <Stack spacing={1.5}>
+      <Typography component="h2" sx={{ fontSize: 16, fontWeight: 700, textAlign: "center" }}>
+        商品のバーコードを読み取ってください
+      </Typography>
 
-      {error && <p role="alert" style={{ color: "red" }}>{error}</p>}
+      {/* カメラの映像は useBarcodeScanner が id="reader" の中に入れる */}
+      <Box
+        sx={{
+          width: "100%",
+          maxWidth: 420,
+          mx: "auto !important",
+          borderRadius: "12px",
+          overflow: "hidden",
+          bgcolor: error ? "transparent" : "#3a3236",
+          minHeight: error ? 0 : 200,
+        }}
+      >
+        <div id="reader" />
+      </Box>
+
+      {error && <Alert severity="error">{error}</Alert>}
 
       {scanResult && (
-        <div style={{ marginTop: "20px" }}>
-          <h3>読み取り結果</h3>
-          <p>{scanResult}</p>
-        </div>
+        <Typography sx={{ fontSize: 13, color: "text.secondary", textAlign: "center" }}>
+          読み取り結果：{scanResult}
+        </Typography>
       )}
-    </div>
+    </Stack>
   );
 }

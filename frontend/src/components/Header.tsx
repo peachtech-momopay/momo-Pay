@@ -1,17 +1,12 @@
 import { useState } from "react";
-import { NavLink } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Box, Stack } from "@mui/material";
 import { useAuth } from "../hooks/useAuth";
 import Button from "./Button";
+import Logo from "./Logo";
 import Toast from "./Toast";
 
-const staffLinks = [
-  { to: "/staff", label: "商品一覧" },
-  { to: "/staff/products/new", label: "商品登録" },
-  { to: "/staff/stock", label: "在庫追加" },
-];
-
-// ログイン中の画面の上部。スタッフには各画面へのリンクを出し、右にログアウトを置く
+// ログイン中の画面の上部。左にロゴ（押すとホームへ）、右にログアウトを置く。スタッフの画面には印を付ける
 const Header = () => {
   const { role, logout } = useAuth();
   const [submitting, setSubmitting] = useState(false);
@@ -29,24 +24,28 @@ const Header = () => {
   };
 
   return (
-    <Box component="header" sx={{ px: 2, py: 1, borderBottom: "1px solid var(--border)" }}>
-      <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
+    <Box component="header" sx={{ px: { xs: 2, md: 3 }, py: 1.5 }}>
+      <Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
+        <Link to={role === "staff" ? "/staff" : "/"}>
+          <Logo height={32} />
+        </Link>
         {role === "staff" && (
-          <Stack component="nav" direction="row" spacing={2} sx={{ flexWrap: "wrap" }}>
-            {staffLinks.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                end
-                style={({ isActive }) => ({
-                  color: "var(--text-h)",
-                  fontWeight: isActive ? "bold" : "normal",
-                })}
-              >
-                {link.label}
-              </NavLink>
-            ))}
-          </Stack>
+          <Box
+            sx={{
+              px: 1,
+              py: 0.25,
+              border: "1px solid",
+              borderColor: "primary.main",
+              borderRadius: "6px",
+              color: "primary.dark",
+              bgcolor: "#fff",
+              fontSize: 12,
+              fontWeight: 700,
+              whiteSpace: "nowrap",
+            }}
+          >
+            スタッフ用
+          </Box>
         )}
         <Box sx={{ flexGrow: 1 }} />
         <Button

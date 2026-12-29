@@ -10,7 +10,7 @@ const Entry = () => {
   const { signedOutUnexpectedly } = useAuth();
 
   return (
-    <AuthPage title="ももPay">
+    <AuthPage title="はじめる">
       {signedOutUnexpectedly && (
         <Alert severity="info">
           ログアウトしました。続けるには、もう一度ログインしてください

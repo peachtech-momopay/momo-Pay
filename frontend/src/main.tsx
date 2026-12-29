@@ -4,20 +4,8 @@ import "./index.css";
 import App from "./App";
 import AuthProvider from "./hooks/AuthProvider";
 
-import { ThemeProvider, createTheme } from "@mui/material/styles";
-
-const theme = createTheme({
-  palette: {
-    primary: {
-      main: "#ff69b4",
-      contrastText: "#fff",
-    },
-    secondary: {
-      main: "#ffffff",
-      contrastText: "#000",
-    },
-  },
-});
+import { ThemeProvider } from "@mui/material/styles";
+import { theme } from "./theme";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

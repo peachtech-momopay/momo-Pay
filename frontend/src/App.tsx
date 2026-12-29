@@ -1,6 +1,6 @@
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useState } from "react";
-import Header from "./components/Header";
+import Layout from "./components/Layout";
 import Entry from "./features/auth/Entry";
 import LoginForm from "./features/auth/LoginForm";
 import RegisterForm from "./features/auth/RegisterForm";
@@ -14,14 +14,6 @@ import BarcodeReader from "./features/cart/components/BarcodeReader";
 import RequireAuth from "./routes/RequireAuth";
 import RequireGuest from "./routes/RequireGuest";
 import RequireRole from "./routes/RequireRole";
-
-// ログイン中の画面は、上に Header を付ける
-const WithHeader = () => (
-  <>
-    <Header />
-    <Outlet />
-  </>
-);
 
 function App() {
   const [janCode, setJanCode] = useState<string>("");
@@ -43,7 +35,7 @@ function App() {
 
         {/* ログインしていなければ /entry へ。role が違えば、その人のホームへ */}
         <Route element={<RequireAuth />}>
-          <Route element={<WithHeader />}>
+          <Route element={<Layout />}>
             <Route element={<RequireRole role="user" />}>
               <Route path="/" element={<CartPage />} />
               <Route path="/orders/:id/complete" element={<PaymentComplete />} />
